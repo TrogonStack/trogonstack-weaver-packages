@@ -111,4 +111,4 @@ change bumps the minor version and anything else bumps the patch version.
 
 [release-please](https://github.com/googleapis/release-please) keeps a release
 pull request open with the next version and changelog. Merging it tags
-`v{version}` and publishes the release. Do not edit `CHANGELOG.md` by hand.
+`trogonstack-weaver-packages@v{version}` and publishes the release. Do not edit `CHANGELOG.md` by hand.

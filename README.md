@@ -40,15 +40,15 @@ does and the params it accepts.
 ## Using a package
 
 Weaver accepts a Git repository as a template or policy location, in the form
-`{url}.git@{ref}[{path}]`. Point it at a release tag, `v{version}`, so the
+`{url}.git@{ref}[{path}]`. Point it at a release tag, `trogonstack-weaver-packages@v{version}`, so the
 package does not change under you:
 
 ```bash
 weaver registry generate \
   --v2 \
   -r {your registry} \
-  -p 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[policies/check/go_codegen]' \
-  -t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[templates]' \
+  -p 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[policies/check/go_codegen]' \
+  -t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[templates]' \
   --param import_path=example.com/myservice/internal/semconv \
   code/go \
   internal/semconv
