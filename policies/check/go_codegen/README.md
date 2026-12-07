@@ -14,7 +14,7 @@ Run it on its own:
 weaver registry check \
   --v2 \
   -r {your registry} \
-  -p 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[policies/check/go_codegen]'
+  -p 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[policies/check/go_codegen]'
 ```
 
 Or pass the same `-p` to `weaver registry generate`, which stops before writing
