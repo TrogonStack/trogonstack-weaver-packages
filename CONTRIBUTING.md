@@ -55,6 +55,11 @@ Run `mise tasks` to list every task and what it does.
 Every test must pass before a pull request is merged. The `Checks` workflow
 runs the same tasks.
 
+When changing the test scripts, run `mise run weaver:test:harness`. It uses
+isolated fixtures to check that empty suites, unknown test names, policy errors
+and missing or malformed expectations fail the run. It also checks that
+updating the fixtures restores missing output.
+
 For Rust packages, `mise run weaver:test:rust` compiles the expected output in
 temporary crates and runs formatting, consumer tests, and Clippy. Put consumer
 tests in a case's `test.rs`, importing the generated crate as

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Regression-test the weaver package harness for false positives"
+set -euo pipefail
+exec ./buildscripts/test_weaver_harness.sh "$@"
