@@ -23,8 +23,8 @@ weaver registry generate \
 
 For a released package, replace `-t templates` with
 `-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[templates]'`.
-Weaver writes only the files it produces. Empty the output directory before
-regenerating after removing conventions.
+Use the [regeneration wrapper](../../../regeneration/README.md) to remove
+obsolete generated files after removing conventions.
 
 A synthetic registry metric can select its native wire name explicitly:
 

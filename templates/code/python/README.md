@@ -40,9 +40,11 @@ dependencies = ["opentelemetry-api>=1.30.0"]
 ```
 
 Version 1.30.0 is the first release whose `create_histogram` accepts
-`explicit_bucket_boundaries_advisory`. Weaver writes only the files it
-produces, so empty the generated directory before regenerating after removing
-conventions. Run `ruff format` after generation if your project formats
+`explicit_bucket_boundaries_advisory`. Use the
+[regeneration wrapper](../../../regeneration/README.md) to remove obsolete
+generated files after removing conventions.
+
+Run `ruff format` after generation if your project formats
 generated code. The output is already formatted for Ruff's default style, but a
 very long attribute or metric name can make Ruff choose a different wrapping.
 Generated code does not keep every line within 88 characters, so do not enforce

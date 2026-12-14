@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Check safe regeneration against real Go and Rust template fixtures"
+set -euo pipefail
+exec ./buildscripts/test_weaver_regeneration.sh

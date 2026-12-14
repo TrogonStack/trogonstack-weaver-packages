@@ -58,6 +58,10 @@ The `-t` path is the `templates` directory and the positional `code/go` selects
 the package inside it. Package params can be set with `--param key=value` or a
 YAML file passed to `--params`. Each package README lists its params.
 
+For repeated runs, use the [regeneration wrapper](regeneration/README.md).
+It removes obsolete generated files and preserves the previous output if
+generation fails.
+
 Releases and their tags are listed on the
 [releases page](https://github.com/TrogonStack/trogonstack-weaver-packages/releases).
 
