@@ -1,0 +1,11 @@
+file_format: definition/2
+metrics:
+  - name: duration
+    instrument: histogram
+    unit: s
+    stability: stable
+    requirement_level: recommended
+    brief: Synthetic metric that violates the Go namespace policy.
+    annotations:
+      code_generation:
+        metric_value_type: double

@@ -20,7 +20,7 @@ weaver registry generate \
 ```
 
 For a released package, replace `-t templates` with
-`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[templates]'`.
+`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[templates]'`.
 Declare `mod semconv;` in the consuming crate and add its dependencies:
 
 ```toml

@@ -12,8 +12,8 @@ Stability: Development
 weaver registry generate \
   --v2 \
   -r {your registry} \
-  -p 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[policies/check/go_codegen]' \
-  -t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[templates]' \
+  -p 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[policies/check/go_codegen]' \
+  -t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[templates]' \
   --param import_path=example.com/myservice/internal/semconv \
   code/go \
   internal/semconv

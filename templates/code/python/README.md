@@ -28,7 +28,7 @@ weaver registry generate \
 ```
 
 For a released package, replace `-t templates` with
-`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[templates]'`.
+`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[templates]'`.
 The output directory becomes a Python package with three flat modules:
 `__init__.py`, `attributes.py`, and `metrics.py`. Import it by the name of the
 directory, here `semconv`. Add the one runtime dependency:

@@ -124,3 +124,12 @@ change bumps the minor version and anything else bumps the patch version.
 [release-please](https://github.com/googleapis/release-please) keeps a release
 pull request open with the next version and changelog. Merging it tags
 `trogonstack-weaver-packages@v{version}` and publishes the release. Do not edit `CHANGELOG.md` by hand.
+
+After publication, the `Release Smoke` workflow loads the policy and templates
+from the public tag. It checks that the policy accepts a valid registry and
+rejects a metric without a namespace, then generates code for each target.
+To repeat the check locally, pass the full tag of a published release.
+
+```bash
+mise run weaver:test:release -- trogonstack-weaver-packages@v0.5.0
+```
