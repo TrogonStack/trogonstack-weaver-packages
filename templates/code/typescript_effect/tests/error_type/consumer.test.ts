@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as Data from "effect/Data";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Metric from "effect/Metric";
@@ -119,6 +120,48 @@ test("trackDuration works for metrics without attributes", () =>
       assert.equal(point?.state.count, 1);
     }),
   ));
+
+const untaggedReference = Metric.mapInput(
+  Metric.histogram("myapp.job.untagged.duration", {
+    description: "Synthetic duration without attributes.",
+    attributes: { unit: "ms" },
+    boundaries: [5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500, 10000, Infinity],
+  }),
+  Duration.toMillis,
+);
+
+function histogramState(
+  track: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>,
+  scenario: Effect.Effect<void, unknown>,
+) {
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const fiber = yield* scenario.pipe(track, Effect.exit, Effect.forkChild);
+      yield* TestClock.adjust("1500 millis");
+      yield* Fiber.interrupt(fiber);
+      const [point, ...rest] = yield* recorded("myapp.job.untagged.duration");
+      assert.equal(rest.length, 0);
+      return point?.state;
+    }).pipe(
+      Effect.provideService(Metric.MetricRegistry, new Map()),
+      Effect.provide(TestClock.layer()),
+    ),
+  );
+}
+
+for (const [name, scenario] of [
+  ["success", Effect.sleep("1500 millis")],
+  ["failure", Effect.sleep("1 second").pipe(Effect.andThen(Effect.fail(new Timeout())))],
+  ["defect", Effect.sleep("1 second").pipe(Effect.andThen(Effect.die("boom")))],
+  ["interruption", Effect.never],
+] as const) {
+  test(`trackDuration records the same histogram as Effect.trackDuration on ${name}`, async () => {
+    const expected = await histogramState(Effect.trackDuration(untaggedReference), scenario);
+    const actual = await histogramState(Metrics.trackDurationMyappJobUntaggedDuration(), scenario);
+    assert.equal(expected?.count, 1);
+    assert.deepEqual(actual, expected);
+  });
+}
 
 function invalidConsumers() {
   // @ts-expect-error error.type is filled from the exit.
