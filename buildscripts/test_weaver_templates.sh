@@ -25,20 +25,20 @@ check_output() {
   local test_name="$3"
   if [[ -n "${UPDATE_EXPECTED}" ]]; then
     rm -rf "${expected}"
-    cp -R "${observed}" "${expected}"
+    cp -R "${observed}" "${expected}" || log_err "  FAIL: could not update ${expected}"
     echo "  UPDATED: ${test_name} expected output."
     return 0
   fi
-  if [[ -e "${expected}" ]]; then
-    if diff -r "${observed}" "${expected}" >/dev/null; then
-      echo "  PASS: ${test_name} matches expected output."
-    else
-      echo "  FAIL: ${test_name} differences found!"
-      diff -r -u "${expected}" "${observed}"
-      exit 1
-    fi
+  if [[ ! -d "${expected}" ]]; then
+    echo "  FAIL: Missing expected directory: ${expected}"
+    exit 1
+  fi
+  if diff -r "${observed}" "${expected}" >/dev/null; then
+    echo "  PASS: ${test_name} matches expected output."
   else
-    echo "  SKIPPED: Missing expected file or directory: ${expected}"
+    echo "  FAIL: ${test_name} differences found!"
+    diff -r -u "${expected}" "${observed}"
+    exit 1
   fi
 }
 
@@ -99,6 +99,7 @@ run_error_test() {
   fi
   local expected
   expected="$(<"${test_dir}/expected-error.txt")"
+  [[ "${expected}" =~ [^[:space:]] ]] || log_err "  FAIL: ${test_name} has an empty expected-error.txt"
   if jq -e --arg expected "${expected}" 'any(.[]; .diagnostic.message | contains($expected))' <<<"${diagnostics}" >/dev/null 2>&1; then
     echo "  PASS: ${test_name} fails with the expected error."
   else
@@ -131,23 +132,26 @@ run_tests() {
   local package_dir="$1"
   local tests_dir="${package_dir}/tests"
   [[ -d "${tests_dir}" ]] || log_err "Error: Tests not found in '${tests_dir}' for template package: ${package_dir}"
+  local found=false
   for dir in "${tests_dir}"/*; do
-    [[ -d "${dir}" ]] && run_template_test "${dir}" "${package_dir}"
+    [[ -d "${dir}" ]] || continue
+    found=true
+    run_template_test "${dir}" "${package_dir}"
   done
+  [[ "${found}" == true ]] || log_err "  FAIL: no test cases in ${tests_dir}"
 }
 
 run_all_template_tests() {
   local root="$1"
+  local found=false
   for package in "${root}"/templates/*/*; do
     [[ -d "${package}" ]] || continue
+    found=true
     echo "---==== Template Package - ${package#"${root}"/templates/} ====---"
     [[ -f "${package}/README.md" ]] || echo "Missing README"
-    if [[ -d "${package}/tests" ]]; then
-      run_tests "${package}"
-    else
-      echo "SKIPPED TESTS: No tests directory"
-    fi
+    run_tests "${package}"
   done
+  [[ "${found}" == true ]] || log_err "  FAIL: no template packages in ${root}/templates"
 }
 
 # Run from inside a package to test only that package.

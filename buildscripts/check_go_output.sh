@@ -21,8 +21,8 @@ for test_dir in "${PACKAGE_DIR}"/tests/*/; do
   [[ -f "${test_dir}expected-error.txt" ]] && continue
   echo "-> Compiling [${test_name}] ..."
   if [[ ! -d "${expected}" ]]; then
-    echo "  SKIPPED: Missing expected directory: ${expected}"
-    continue
+    echo "  FAIL: Missing expected directory: ${expected}"
+    exit 1
   fi
 
   import_path="${DEFAULT_IMPORT_PATH}"

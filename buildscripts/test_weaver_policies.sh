@@ -5,6 +5,7 @@
 set -uo pipefail
 
 test_filter=()
+test_filter_matched=()
 DEBUG=false
 COVERAGE=false
 
@@ -21,6 +22,7 @@ while [[ $# -gt 0 ]]; do
     --test)
       if [[ -n "${2:-}" && "$2" != --* ]]; then
         test_filter+=("$2")
+        test_filter_matched+=(0)
         shift 2
       else
         echo "Error: --test requires an argument."
@@ -57,11 +59,25 @@ log_err() {
 matches_test_filter() {
   local name="$1"
   [[ ${#test_filter[@]} -eq 0 ]] && return 0
-  local e
-  for e in "${test_filter[@]}"; do
-    [[ "$e" == "$name" ]] && return 0
+  local i matched=false
+  for i in "${!test_filter[@]}"; do
+    if [[ "${test_filter[$i]}" == "$name" ]]; then
+      test_filter_matched[i]=1
+      matched=true
+    fi
   done
-  return 1
+  [[ "${matched}" == true ]]
+}
+
+check_test_filters_matched() {
+  local i
+  for i in "${!test_filter[@]}"; do
+    if [[ "${test_filter_matched[$i]}" != "1" ]]; then
+      echo "Error: --test '${test_filter[$i]}' matched no test." >&2
+      return 1
+    fi
+  done
+  return 0
 }
 
 # With UPDATE_EXPECTED=1 the observed output replaces the expected one instead
@@ -73,13 +89,14 @@ check_output() {
   local test_name="$3"
   local version_filter='map(select(.diagnostic.message | contains("is not yet stable") | not))'
   if [[ -n "${UPDATE_EXPECTED}" ]]; then
-    jq -S "${version_filter} | sort_by(.diagnostic.message)" "${observed}" >"${expected}"
+    jq -S "${version_filter} | sort_by(.diagnostic.message)" "${observed}" >"${expected}" ||
+      log_err "  FAIL: could not update ${expected}"
     echo "  UPDATED: ${test_name} expected output."
     return
   fi
   if [[ ! -f "${expected}" ]]; then
-    echo "  SKIPPED: Missing expected file: ${expected}"
-    return
+    echo "  FAIL: Missing expected file: ${expected}"
+    exit 1
   fi
   local normalize_filter='
     map(
@@ -95,8 +112,14 @@ check_output() {
   local tmp_observed tmp_expected
   tmp_observed="$(mktemp)"
   tmp_expected="$(mktemp)"
-  jq -S "${version_filter} | ${normalize_filter} | sort_by(.diagnostic.message)" "${observed}" >"${tmp_observed}"
-  jq -S "${normalize_filter} | sort_by(.diagnostic.message)" "${expected}" >"${tmp_expected}"
+  if ! jq -eS "${version_filter} | ${normalize_filter} | sort_by(.diagnostic.message)" "${observed}" >"${tmp_observed}"; then
+    rm -f "${tmp_observed}" "${tmp_expected}"
+    log_err "  FAIL: could not normalize ${observed}"
+  fi
+  if ! jq -esS "select(length == 1) | .[0] | arrays | ${normalize_filter} | sort_by(.diagnostic.message)" "${expected}" >"${tmp_expected}"; then
+    rm -f "${tmp_observed}" "${tmp_expected}"
+    log_err "  FAIL: expected a single JSON array of diagnostics in ${expected}"
+  fi
   if diff "${tmp_observed}" "${tmp_expected}" >/dev/null; then
     echo "  PASS: ${test_name} matches expected output."
     rm -f "${tmp_observed}" "${tmp_expected}"
@@ -113,7 +136,10 @@ check_output() {
 validate_signal_conventions() {
   local observed="$1"
   local test_name="$2"
-  [[ -f "${observed}" ]] || return
+  if [[ ! -f "${observed}" ]]; then
+    echo "  FAIL: ${test_name} - missing observed diagnostics: ${observed}"
+    exit 1
+  fi
 
   local violations
   violations="$(jq -r --arg pattern '^(metric|event|span|entity)[_.](name|type)$' '
@@ -187,11 +213,55 @@ run_policy_test() {
       --diagnostic-stdout \
       >"${observed_dir}/diagnostic-output.raw" \
       2>"${observed_dir}/stderr"
-    exit 0
+    echo "$?" >"${observed_dir}/exit-status"
   ) || exit 1
 
-  sed -n '/^\[/,$p' "${observed_dir}/diagnostic-output.raw" |
-    jq -S 'map(select(.error.violation.type == "PolicyFinding"))' >"${observed_dir}/diagnostic-output.json"
+  local all_diagnostics="${observed_dir}/diagnostic-output.all.json"
+  if ! sed -n '/^\[/,$p' "${observed_dir}/diagnostic-output.raw" |
+    jq -es 'select(length == 1) | .[0] | arrays' >"${all_diagnostics}"; then
+    echo "  FAIL: ${test_name} - weaver did not produce a diagnostic JSON array."
+    cat "${observed_dir}/stderr"
+    cat "${observed_dir}/diagnostic-output.raw"
+    exit 1
+  fi
+
+  # Policy findings and warnings are expected diagnostics. Anything else is an
+  # engine failure, and must not be filtered out as if the policy found nothing.
+  local engine_errors
+  engine_errors="$(jq -r '
+    [.[] |
+      select(
+        (.diagnostic.severity // "") != "Warning"
+        and (.error.violation.type // "") != "PolicyFinding"
+      ) |
+      .diagnostic.message
+    ] | .[]
+  ' "${all_diagnostics}")" || {
+    echo "  FAIL: ${test_name} - could not inspect weaver diagnostics."
+    exit 1
+  }
+  if [[ -n "${engine_errors}" ]]; then
+    echo "  FAIL: ${test_name} - policy engine errors:"
+    echo "${engine_errors}"
+    cat "${observed_dir}/stderr"
+    exit 1
+  fi
+
+  local check_status finding_count
+  check_status="$(cat "${observed_dir}/exit-status")"
+  finding_count="$(jq '[.[] | select(.error.violation.type == "PolicyFinding")] | length' "${all_diagnostics}")"
+  if [[ "${check_status}" != 0 && "${check_status}" != 1 ]]; then
+    cat "${observed_dir}/stderr"
+    log_err "  FAIL: ${test_name} - unexpected weaver exit status ${check_status}."
+  fi
+  if [[ "${check_status}" -ne 0 && "${finding_count}" -eq 0 ]]; then
+    echo "  FAIL: ${test_name} - weaver exited with status ${check_status} but reported no policy findings."
+    cat "${observed_dir}/stderr"
+    exit 1
+  fi
+
+  jq -S 'map(select(.error.violation.type == "PolicyFinding"))' \
+    "${all_diagnostics}" >"${observed_dir}/diagnostic-output.json" || log_err "  FAIL: could not extract policy findings for ${test_name}"
   check_output "${observed_dir}/diagnostic-output.json" "${test_dir}/expected-diagnostic-output.json" "${test_name} - Diagnostic Output"
   validate_signal_conventions "${observed_dir}/diagnostic-output.json" "${test_name}"
 }
@@ -200,22 +270,25 @@ run_tests() {
   local package_dir="$1"
   local tests_dir="${package_dir}/tests"
   [[ -d "${tests_dir}" ]] || log_err "Error: Tests not found in '${tests_dir}' for policy package: ${package_dir}"
+  local found=false
   for dir in "${tests_dir}"/*; do
-    [[ -d "${dir}" ]] && run_policy_test "${dir}" "${package_dir}"
+    [[ -d "${dir}" ]] || continue
+    found=true
+    run_policy_test "${dir}" "${package_dir}"
   done
+  [[ "${found}" == true ]] || log_err "  FAIL: no test cases in ${tests_dir}"
 }
 
 run_all_policy_package_tests() {
+  local found=false
   for package in "${ROOT}"/policies/check/*; do
     [[ -d "${package}" ]] || continue
+    found=true
     echo "---==== Policy Package - ${package#"${ROOT}"/policies/check/} ====---"
     [[ -f "${package}/README.md" ]] || echo "Missing README"
-    if [[ -d "${package}/tests" ]]; then
-      run_tests "${package}"
-    else
-      echo "SKIPPED TESTS: No tests directory"
-    fi
+    run_tests "${package}"
   done
+  [[ "${found}" == true ]] || log_err "  FAIL: no policy packages in ${ROOT}/policies/check"
 }
 
 # Run from inside a package to test only that package.
@@ -226,3 +299,4 @@ if [[ -d "tests" ]]; then
 else
   run_all_policy_package_tests
 fi
+check_test_filters_matched || exit 1
