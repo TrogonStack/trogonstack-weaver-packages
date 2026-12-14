@@ -1,0 +1,24 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_unnamed_span_name_template, context={\"patterns\":[\"run {myapp.queue.name}\"]}, message=Span 'myapp.task.run' has name templates without an ID: `run {myapp.queue.name}`., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "patterns": [
+            "run {myapp.queue.name}"
+          ]
+        },
+        "id": "go_codegen_unnamed_span_name_template",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' has name templates without an ID: `run {myapp.queue.name}`.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]

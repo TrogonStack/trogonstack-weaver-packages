@@ -116,6 +116,251 @@ deny contains finding if {
 	}
 }
 
+# A span with more than one name template gets one starter per template, so
+# each template needs an ID. The generator takes the IDs from
+# annotations.code_generation.name_templates, or derives them from the
+# template placeholders. The checks below cover the parts that do not depend
+# on template params. A collision that only appears after vendor_prefixes is
+# applied stays in the generator.
+span_name_template_id_pattern := "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+
+span_definitions contains span if {
+	some span in input.registry.spans
+}
+
+# The resolved registry mirrors every span into refinements.spans with
+# id == type. The generator only renders refinements whose id differs from
+# the type of the span they refine.
+span_definitions contains span if {
+	some span in object.get(input, ["refinements", "spans"], [])
+	span.id != span.type
+}
+
+span_signal_name(span) := object.get(span, "id", span.type)
+
+span_name_templates(span) := templates if {
+	templates := object.get(span, ["name", "templates"], [])
+	is_array(templates)
+} else := []
+
+span_name_template_map(span) := ids if {
+	annotations := object.get(span, "annotations", null)
+	is_object(annotations)
+	code_generation := object.get(annotations, "code_generation", null)
+	is_object(code_generation)
+	ids := object.get(code_generation, "name_templates", null)
+} else := null
+
+template_attributes(template) := attributes if {
+	is_object(template)
+	attributes := object.get(template, "attributes", [])
+	is_array(attributes)
+} else := []
+
+template_pattern(template) := pattern if {
+	is_object(template)
+	pattern := object.get(template, "pattern", "")
+	is_string(pattern)
+} else := ""
+
+format_name_template_patterns(patterns) := concat(" and ", [sprintf("`%s`", [pattern]) |
+	some pattern in patterns
+])
+
+# The generator rejects the annotation on a span with at most one template,
+# before it looks at the map's contents.
+deny contains finding if {
+	some span in span_definitions
+	templates := span_name_templates(span)
+	count(templates) <= 1
+	ids := span_name_template_map(span)
+	ids != null
+	span_name := span_signal_name(span)
+
+	finding := {
+		"id": "go_codegen_span_name_template_map_on_single_template",
+		"context": {"template_count": count(templates)},
+		"message": sprintf(
+			"Span '%s' sets annotations.code_generation.name_templates, which is only for a span with more than one name template.",
+			[span_name],
+		),
+		"level": "violation",
+		"signal_type": "span",
+		"signal_name": span_name,
+	}
+}
+
+# With an explicit map, the generator reports the first of these problems in
+# this order: a value that is not a map, an ID that is not lower snake case,
+# an ID whose pattern is not one of the templates, two IDs on one pattern,
+# and a template with no ID.
+deny contains finding if {
+	some span in span_definitions
+	templates := span_name_templates(span)
+	count(templates) > 1
+	ids := span_name_template_map(span)
+	ids != null
+	span_name := span_signal_name(span)
+	problem := span_name_template_map_problem(span_name, templates, ids)
+
+	finding := {
+		"id": problem.id,
+		"context": problem.context,
+		"message": problem.message,
+		"level": "violation",
+		"signal_type": "span",
+		"signal_name": span_name,
+	}
+}
+
+span_name_template_map_problem(span_name, templates, ids) := problem if {
+	not is_object(ids)
+	problem := {
+		"id": "go_codegen_invalid_span_name_template_map",
+		"context": {"name_templates": ids},
+		"message": sprintf(
+			"Span '%s' has annotations.code_generation.name_templates that is not a map from an ID to a template pattern.",
+			[span_name],
+		),
+	}
+} else := problem if {
+	invalid := invalid_span_name_template_ids(ids)
+	count(invalid) > 0
+	problem := {
+		"id": "go_codegen_invalid_span_name_template_id",
+		"context": {"template_ids": invalid},
+		"message": sprintf(
+			"Span '%s' has name template IDs that are not lower snake case: %s.",
+			[span_name, concat(", ", invalid)],
+		),
+	}
+} else := problem if {
+	unknown := unknown_span_name_template_ids(templates, ids)
+	count(unknown) > 0
+	problem := {
+		"id": "go_codegen_unknown_span_name_template_pattern",
+		"context": {"template_ids": unknown},
+		"message": sprintf(
+			"Span '%s' has name template IDs whose pattern matches none of its templates: %s.",
+			[span_name, concat(", ", unknown)],
+		),
+	}
+} else := problem if {
+	shared := shared_span_name_template_ids(ids)
+	count(shared) > 0
+	problem := {
+		"id": "go_codegen_shared_span_name_template_pattern",
+		"context": {"template_ids": shared},
+		"message": sprintf(
+			"Span '%s' has name template IDs that point at the same template: %s.",
+			[span_name, concat("; ", shared)],
+		),
+	}
+} else := problem if {
+	unnamed := unnamed_span_name_template_patterns(templates, ids)
+	count(unnamed) > 0
+	problem := {
+		"id": "go_codegen_unnamed_span_name_template",
+		"context": {"patterns": unnamed},
+		"message": sprintf(
+			"Span '%s' has name templates without an ID: %s.",
+			[span_name, concat(", ", [sprintf("`%s`", [pattern]) | some pattern in unnamed])],
+		),
+	}
+}
+
+invalid_span_name_template_ids(ids) := sort([id |
+	some id in object.keys(ids)
+	not regex.match(span_name_template_id_pattern, id)
+])
+
+unknown_span_name_template_ids(templates, ids) := sort([id |
+	some id, pattern in ids
+	not span_name_template_pattern_exists(pattern, templates)
+])
+
+span_name_template_pattern_exists(pattern, templates) if {
+	some template in templates
+	template_pattern(template) == pattern
+}
+
+shared_span_name_template_ids(ids) := shared if {
+	patterns := {pattern | some _, pattern in ids}
+	sorted_patterns := sort([pattern | some pattern in patterns])
+	shared := [joined |
+		some pattern in sorted_patterns
+		ids_for_pattern := sort([id | some id, value in ids; value == pattern])
+		count(ids_for_pattern) > 1
+		joined := concat(" and ", ids_for_pattern)
+	]
+}
+
+unnamed_span_name_template_patterns(templates, ids) := [pattern |
+	some template in templates
+	pattern := template_pattern(template)
+	not span_name_template_pattern_assigned(pattern, ids)
+]
+
+span_name_template_pattern_assigned(pattern, ids) if {
+	some _, assigned in ids
+	assigned == pattern
+}
+
+# Without an explicit map, an ID is derived from the template's placeholder
+# attributes. The derived ID also depends on vendor_prefixes, but two
+# templates with the same placeholder sequence derive the same ID for every
+# parameter value, so that collision is reported here.
+deny contains finding if {
+	some span in span_definitions
+	templates := span_name_templates(span)
+	count(templates) > 1
+	ids := span_name_template_map(span)
+	ids == null
+	some collision in guaranteed_span_name_template_id_collisions(templates)
+	span_name := span_signal_name(span)
+
+	finding := {
+		"id": "go_codegen_span_name_template_id_collision",
+		"context": {"derived_id": collision.id, "patterns": collision.patterns},
+		"message": sprintf(
+			"Span '%s' has name templates that derive the same ID `%s`: %s, so add annotations.code_generation.name_templates to give each template an ID.",
+			[span_name, collision.id, format_name_template_patterns(collision.patterns)],
+		),
+		"level": "violation",
+		"signal_type": "span",
+		"signal_name": span_name,
+	}
+}
+
+guaranteed_span_name_template_id_collisions(templates) := [collision |
+	some sequence in placeholder_sequences(templates)
+	patterns := [template_pattern(template) |
+		some template in templates
+		template_attributes(template) == sequence
+	]
+	count(patterns) > 1
+	collision := {
+		"id": derived_span_name_template_id(sequence),
+		"patterns": patterns,
+	}
+]
+
+placeholder_sequences(templates) := {sequence |
+	some template in templates
+	sequence := template_attributes(template)
+}
+
+derived_span_name_template_id(sequence) := "fallback" if {
+	count(sequence) == 0
+} else := id if {
+	short_names := [short |
+		some key in sequence
+		segments := split(key, ".")
+		short := lower(concat("_", array.slice(segments, 1, count(segments))))
+	]
+	id := concat("", ["by_", concat("_and_", short_names)])
+}
+
 deny contains finding if {
 	some event in input.registry.events
 	count(split(event.name, ".")) < 2

@@ -1,0 +1,50 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_span_name_template_id_collision, context={\"derived_id\":\"by_task_id\",\"patterns\":[\"retry {myapp.task.id} again {myapp.task.id}\",\"retry {myapp.task.id}\"]}, message=Span 'myapp.task.retry' has name templates that derive the same ID `by_task_id`: `retry {myapp.task.id} again {myapp.task.id}` and `retry {myapp.task.id}`, so add annotations.code_generation.name_templates to give each template an ID., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.retry\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "derived_id": "by_task_id",
+          "patterns": [
+            "retry {myapp.task.id} again {myapp.task.id}",
+            "retry {myapp.task.id}"
+          ]
+        },
+        "id": "go_codegen_span_name_template_id_collision",
+        "level": "violation",
+        "message": "Span 'myapp.task.retry' has name templates that derive the same ID `by_task_id`: `retry {myapp.task.id} again {myapp.task.id}` and `retry {myapp.task.id}`, so add annotations.code_generation.name_templates to give each template an ID.",
+        "signal_name": "myapp.task.retry",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  },
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_span_name_template_id_collision, context={\"derived_id\":\"by_task_id\",\"patterns\":[\"run {myapp.task.id}\",\"exec {myapp.task.id}\"]}, message=Span 'myapp.task.run' has name templates that derive the same ID `by_task_id`: `run {myapp.task.id}` and `exec {myapp.task.id}`, so add annotations.code_generation.name_templates to give each template an ID., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "derived_id": "by_task_id",
+          "patterns": [
+            "run {myapp.task.id}",
+            "exec {myapp.task.id}"
+          ]
+        },
+        "id": "go_codegen_span_name_template_id_collision",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' has name templates that derive the same ID `by_task_id`: `run {myapp.task.id}` and `exec {myapp.task.id}`, so add annotations.code_generation.name_templates to give each template an ID.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]

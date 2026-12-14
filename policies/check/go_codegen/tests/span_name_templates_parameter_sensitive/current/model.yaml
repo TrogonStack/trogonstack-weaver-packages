@@ -1,0 +1,28 @@
+file_format: definition/2
+attributes:
+  - key: myapp.task.id
+    type: string
+    stability: stable
+    brief: Unique identifier of the task.
+    examples: ["task_0001"]
+  - key: other.id
+    type: string
+    stability: stable
+    brief: Identifier from another namespace.
+    examples: ["task_0001"]
+spans:
+  - type: myapp.task.run
+    kind: internal
+    name:
+      note: These derive one ID only when myapp is a vendor prefix.
+      templates:
+        - "run {myapp.task.id}"
+        - "run {other.id}"
+    requirement_level: recommended
+    stability: stable
+    brief: One run of a task.
+    attributes:
+      - ref: myapp.task.id
+        requirement_level: required
+      - ref: other.id
+        requirement_level: required

@@ -1,0 +1,83 @@
+file_format: definition/2
+attributes:
+  - key: myapp.task.id
+    type: string
+    stability: stable
+    brief: Unique identifier of the task.
+    examples: ["task_0001"]
+  - key: myapp.queue.name
+    type: string
+    stability: stable
+    brief: Name of the queue the task came from.
+    examples: ["reports"]
+  - key: worker.host.name
+    type: string
+    stability: stable
+    brief: Host name of the worker.
+    examples: ["worker-1"]
+  - key: worker.host.port
+    type: int
+    stability: stable
+    brief: Port the worker listens on.
+    examples: [8080]
+spans:
+  - type: myapp.task.run
+    kind: internal
+    name:
+      note: Distinct placeholder sequences derive distinct IDs.
+      templates:
+        - "run {myapp.task.id}"
+        - "run {myapp.queue.name}"
+    requirement_level: recommended
+    stability: stable
+    brief: One run of a task.
+    attributes:
+      - ref: myapp.task.id
+        requirement_level: required
+      - ref: myapp.queue.name
+        requirement_level: recommended
+  - type: myapp.task.claim
+    kind: internal
+    name:
+      note: A template without placeholders is the fallback.
+      templates:
+        - "claim {myapp.task.id}"
+        - "claim {worker.host.name}:{worker.host.port}"
+        - claim
+    requirement_level: recommended
+    stability: stable
+    brief: A worker claiming a task.
+    attributes:
+      - ref: myapp.task.id
+        requirement_level: recommended
+      - ref: worker.host.name
+        requirement_level: recommended
+      - ref: worker.host.port
+        requirement_level: recommended
+  - type: myapp.task.attempt
+    kind: internal
+    name:
+      note: One template needs no annotation.
+      templates:
+        - "attempt {myapp.task.id}"
+    requirement_level: recommended
+    stability: stable
+    brief: One attempt of a task.
+    attributes:
+      - ref: myapp.task.id
+        requirement_level: required
+  - type: myapp.task.reorder
+    kind: internal
+    name:
+      note: The same placeholders in another order derive another ID.
+      templates:
+        - "{myapp.task.id} {myapp.queue.name}"
+        - "{myapp.queue.name} {myapp.task.id}"
+    requirement_level: recommended
+    stability: stable
+    brief: One run of a task.
+    attributes:
+      - ref: myapp.task.id
+        requirement_level: required
+      - ref: myapp.queue.name
+        requirement_level: recommended
