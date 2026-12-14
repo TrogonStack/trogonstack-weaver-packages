@@ -60,6 +60,10 @@ isolated fixtures to check that empty suites, unknown test names, policy errors
 and missing or malformed expectations fail the run. It also checks that
 updating the fixtures restores missing output.
 
+Run `mise run weaver:test:conformance` to compare how the generators represent
+metrics from a [shared registry](buildscripts/conformance/README.md). The check
+covers metric names, units, histogram boundaries, attributes and filtering.
+
 For Rust packages, `mise run weaver:test:rust` compiles the expected output in
 temporary crates and runs formatting, consumer tests, and Clippy. Put consumer
 tests in a case's `test.rs`, importing the generated crate as

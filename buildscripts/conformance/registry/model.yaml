@@ -1,0 +1,90 @@
+file_format: definition/2
+attributes:
+  - key: conformance.request.id
+    type: string
+    stability: stable
+    brief: Synthetic request identifier.
+    examples: [req-1]
+  - key: conformance.request.mode
+    type: string
+    stability: stable
+    brief: Synthetic request mode.
+    examples: [fast]
+  - key: conformance.request.debug
+    type: string
+    stability: development
+    brief: Synthetic debug flag.
+    examples: [verbose]
+  - key: conformance.request.legacy
+    type: string
+    stability: stable
+    brief: Synthetic legacy routing hint.
+    examples: [old]
+    deprecated:
+      reason: renamed
+      renamed_to: conformance.request.mode
+metrics:
+  - name: conformance.requests
+    requirement_level: recommended
+    instrument: counter
+    unit: "{request}"
+    stability: stable
+    brief: Number of synthetic requests.
+    annotations:
+      code_generation:
+        metric_value_type: int
+      k6:
+        name: conformance_requests
+    attributes:
+      - ref: conformance.request.id
+        requirement_level: required
+      - ref: conformance.request.mode
+        requirement_level: recommended
+      - ref: conformance.request.debug
+        requirement_level: recommended
+      - ref: conformance.request.legacy
+        requirement_level: recommended
+  - name: conformance.duration
+    requirement_level: recommended
+    instrument: histogram
+    unit: s
+    stability: stable
+    brief: Synthetic request duration.
+    annotations:
+      code_generation:
+        metric_value_type: double
+      k6:
+        name: conformance_duration
+        is_time: false
+    attributes:
+      - ref: conformance.request.id
+        requirement_level: required
+  - name: conformance.queue.depth
+    requirement_level: recommended
+    instrument: gauge
+    unit: By
+    stability: development
+    brief: Synthetic queue depth.
+    annotations:
+      code_generation:
+        metric_value_type: int
+      k6:
+        name: conformance_queue_depth
+        is_time: false
+  - name: conformance.retired
+    requirement_level: recommended
+    instrument: counter
+    unit: "{request}"
+    stability: stable
+    brief: Number of retired synthetic requests.
+    deprecated:
+      reason: renamed
+      renamed_to: conformance.requests
+    annotations:
+      code_generation:
+        metric_value_type: int
+      k6:
+        name: conformance_retired
+    attributes:
+      - ref: conformance.request.id
+        requirement_level: required

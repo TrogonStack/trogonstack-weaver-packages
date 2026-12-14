@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Check generated metrics against a shared registry across all targets"
+set -euo pipefail
+exec python buildscripts/conformance/check_conformance.py
