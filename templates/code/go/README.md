@@ -24,8 +24,12 @@ with the [`check/go_codegen`](../../../policies/check/go_codegen/README.md)
 policy package so that a registry the template cannot render fails with a
 diagnostic instead of producing Go that does not compile.
 
-Weaver only writes the files a template produces, so empty the output directory
-before each run, or files for conventions you removed stay behind.
+Weaver only writes the files a template produces, so files for removed
+conventions stay behind unless the output is replaced. Use the
+[safe regeneration wrapper](../../../regeneration/README.md) with a dedicated
+generated directory to stage a complete generation, remove obsolete generated
+files, preserve unrelated files, and keep the previous output when generation
+fails.
 
 ## What it generates
 

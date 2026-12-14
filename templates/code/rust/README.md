@@ -31,8 +31,11 @@ smallvec = { version = "=1.16.2", features = ["const_generics"] }
 ```
 
 Run `cargo fmt` after generation. Weaver writes only the files it produces, so
-empty the generated directory before regenerating after removing conventions.
-Keep the consuming crate's files outside that directory.
+files for removed conventions stay behind unless the output is replaced. Use
+the [safe regeneration wrapper](../../../regeneration/README.md) with a
+dedicated generated directory to stage a complete generation, remove obsolete
+generated files, preserve unrelated files, and keep the previous output when
+generation fails. Keep the consuming crate's files outside that directory.
 
 ## Generated API
 

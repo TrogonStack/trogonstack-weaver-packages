@@ -60,6 +60,9 @@ isolated fixtures to check that empty suites, unknown test names, policy errors
 and missing or malformed expectations fail the run. It also checks that
 updating the fixtures restores missing output.
 
+Run `mise run weaver:test:regeneration` to check that failed generation preserves
+the previous output and that removing conventions removes obsolete files.
+
 Run `mise run weaver:test:conformance` to compare how the generators represent
 metrics from a [shared registry](buildscripts/conformance/README.md). The check
 covers metric names, units, histogram boundaries, attributes and filtering.

@@ -30,8 +30,8 @@ For a released package, replace `-t templates` with
 The consuming application needs `@opentelemetry/api`. The generated code uses
 only erasable TypeScript syntax and `.ts` import specifiers, so Node.js can run
 it with type stripping and `tsc` accepts it with `allowImportingTsExtensions`.
-Weaver writes only the files it produces, so empty the generated directory
-before regenerating after removing conventions.
+Use the [regeneration wrapper](../../../regeneration/README.md) to remove
+obsolete generated files after removing conventions.
 
 ```ts
 import { metrics } from "@opentelemetry/api";

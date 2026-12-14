@@ -101,6 +101,6 @@ const tracked = runTask.pipe(trackDurationWorkerTaskDuration());
 A successful run records no `error.type`. A run that fails with a tagged error,
 such as one built with `Data.TaggedError("Timeout")`, records `Timeout`.
 
-Keep application code outside the generated directory. Weaver does not remove
-stale generated files; clear that directory before regenerating after changing
-the output layout.
+Keep application code outside the generated directory. Use the
+[regeneration wrapper](../../../../../regeneration/README.md) to remove
+obsolete generated files when the output layout changes.
