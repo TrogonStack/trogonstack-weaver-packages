@@ -1,0 +1,24 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_unknown_span_name_template_pattern, context={\"template_ids\":[\"by_queue\"]}, message=Span 'myapp.task.run' has name template IDs whose pattern matches none of its templates: by_queue., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "template_ids": [
+            "by_queue"
+          ]
+        },
+        "id": "go_codegen_unknown_span_name_template_pattern",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' has name template IDs whose pattern matches none of its templates: by_queue.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]

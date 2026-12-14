@@ -1,0 +1,22 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_span_name_template_map_on_single_template, context={\"template_count\":1}, message=Span 'myapp.task.run' sets annotations.code_generation.name_templates, which is only for a span with more than one name template., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "template_count": 1
+        },
+        "id": "go_codegen_span_name_template_map_on_single_template",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' sets annotations.code_generation.name_templates, which is only for a span with more than one name template.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]

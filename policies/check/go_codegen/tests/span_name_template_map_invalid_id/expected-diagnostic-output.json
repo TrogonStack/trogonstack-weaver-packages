@@ -1,0 +1,24 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_invalid_span_name_template_id, context={\"template_ids\":[\"ByQueue\"]}, message=Span 'myapp.task.run' has name template IDs that are not lower snake case: ByQueue., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "template_ids": [
+            "ByQueue"
+          ]
+        },
+        "id": "go_codegen_invalid_span_name_template_id",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' has name template IDs that are not lower snake case: ByQueue.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]

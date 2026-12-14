@@ -1,0 +1,24 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_shared_span_name_template_pattern, context={\"template_ids\":[\"by_id and by_task_id\"]}, message=Span 'myapp.task.run' has name template IDs that point at the same template: by_id and by_task_id., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "template_ids": [
+            "by_id and by_task_id"
+          ]
+        },
+        "id": "go_codegen_shared_span_name_template_pattern",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' has name template IDs that point at the same template: by_id and by_task_id.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]

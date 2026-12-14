@@ -1,0 +1,25 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_invalid_span_name_template_map, context={\"name_templates\":[\"run {myapp.task.id}\",\"run {myapp.queue.name}\"]}, message=Span 'myapp.task.run' has annotations.code_generation.name_templates that is not a map from an ID to a template pattern., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "name_templates": [
+            "run {myapp.task.id}",
+            "run {myapp.queue.name}"
+          ]
+        },
+        "id": "go_codegen_invalid_span_name_template_map",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' has annotations.code_generation.name_templates that is not a map from an ID to a template pattern.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]
