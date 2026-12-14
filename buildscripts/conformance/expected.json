@@ -1,0 +1,59 @@
+{
+  "histogram_boundaries_by_unit": {
+    "s": [0.125, 0.5, 2]
+  },
+  "attributes": {
+    "conformance.request.id": {
+      "stability": "stable"
+    },
+    "conformance.request.mode": {
+      "stability": "stable"
+    },
+    "conformance.request.debug": {
+      "stability": "development"
+    },
+    "conformance.request.legacy": {
+      "stability": "stable",
+      "deprecated": true
+    }
+  },
+  "metrics": [
+    {
+      "name": "conformance.requests",
+      "k6_name": "conformance_requests",
+      "instrument": "counter",
+      "unit": "{request}",
+      "stability": "stable",
+      "required": ["conformance.request.id"],
+      "optional": [
+        "conformance.request.mode",
+        "conformance.request.debug",
+        "conformance.request.legacy"
+      ]
+    },
+    {
+      "name": "conformance.duration",
+      "k6_name": "conformance_duration",
+      "instrument": "histogram",
+      "unit": "s",
+      "stability": "stable",
+      "required": ["conformance.request.id"]
+    },
+    {
+      "name": "conformance.queue.depth",
+      "k6_name": "conformance_queue_depth",
+      "instrument": "gauge",
+      "unit": "By",
+      "stability": "development"
+    },
+    {
+      "name": "conformance.retired",
+      "k6_name": "conformance_retired",
+      "instrument": "counter",
+      "unit": "{request}",
+      "stability": "stable",
+      "deprecated": true,
+      "required": ["conformance.request.id"]
+    }
+  ]
+}

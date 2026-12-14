@@ -1,0 +1,3 @@
+name: conformance
+file_format: definition_manifest/2.0
+schema_url: https://example.com/schemas/conformance/1.0.0
