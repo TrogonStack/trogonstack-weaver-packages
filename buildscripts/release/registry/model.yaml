@@ -1,0 +1,59 @@
+file_format: definition/2
+attributes:
+  - key: release.smoke.task.id
+    type: string
+    stability: stable
+    brief: Synthetic task identifier.
+    examples: ["task_0001"]
+  - key: release.smoke.task.state
+    type:
+      members:
+        - id: queued
+          value: queued
+          stability: stable
+          brief: The task is waiting to run.
+        - id: done
+          value: done
+          stability: stable
+          brief: The task finished.
+    stability: stable
+    brief: Synthetic task state.
+  - key: release.smoke.task.attempt
+    type: int
+    stability: stable
+    brief: Synthetic attempt number.
+    examples: [1]
+metrics:
+  - name: release.smoke.task.duration
+    instrument: histogram
+    unit: s
+    stability: stable
+    requirement_level: recommended
+    brief: Synthetic task duration.
+    annotations:
+      code_generation:
+        metric_value_type: double
+      k6:
+        name: release_smoke_task_duration
+        is_time: false
+    attributes:
+      - ref: release.smoke.task.id
+        requirement_level: required
+      - ref: release.smoke.task.state
+        requirement_level: recommended
+  - name: release.smoke.task.started
+    instrument: counter
+    unit: "{task}"
+    stability: stable
+    requirement_level: recommended
+    brief: Synthetic started task count.
+    annotations:
+      code_generation:
+        metric_value_type: int
+      k6:
+        name: release_smoke_task_started
+    attributes:
+      - ref: release.smoke.task.id
+        requirement_level: required
+      - ref: release.smoke.task.attempt
+        requirement_level: recommended

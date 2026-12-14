@@ -22,7 +22,7 @@ weaver registry generate \
 ```
 
 For a released package, replace `-t templates` with
-`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[templates]'`.
+`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[templates]'`.
 Use the [regeneration wrapper](../../../regeneration/README.md) to remove
 obsolete generated files after removing conventions.
 

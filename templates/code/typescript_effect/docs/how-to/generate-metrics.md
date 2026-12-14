@@ -12,7 +12,7 @@ mise exec -- weaver registry generate \
 ```
 
 For a released package, replace `-t templates` with
-`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[templates]'`.
+`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[templates]'`.
 The consuming application needs `effect`; the verified version is 4.0.5.
 
 Define metrics in your application's registry. For example:

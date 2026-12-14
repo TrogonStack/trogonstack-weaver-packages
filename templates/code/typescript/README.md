@@ -26,7 +26,7 @@ weaver registry generate \
 ```
 
 For a released package, replace `-t templates` with
-`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@v{version}[templates]'`.
+`-t 'https://github.com/TrogonStack/trogonstack-weaver-packages.git@trogonstack-weaver-packages@v{version}[templates]'`.
 The consuming application needs `@opentelemetry/api`. The generated code uses
 only erasable TypeScript syntax and `.ts` import specifiers, so Node.js can run
 it with type stripping and `tsc` accepts it with `allowImportingTsExtensions`.

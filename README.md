@@ -40,8 +40,8 @@ does and the params it accepts.
 ## Using a package
 
 Weaver accepts a Git repository as a template or policy location, in the form
-`{url}.git@{ref}[{path}]`. Point it at a release tag, `trogonstack-weaver-packages@v{version}`, so the
-package does not change under you:
+`{url}.git@{ref}[{path}]`. Pin the policy and templates to the same release.
+Replace `{version}` with a version number such as `0.5.0`.
 
 ```bash
 weaver registry generate \
@@ -61,6 +61,9 @@ YAML file passed to `--params`. Each package README lists its params.
 For repeated runs, use the [regeneration wrapper](regeneration/README.md).
 It removes obsolete generated files and preserves the previous output if
 generation fails.
+
+The short tag `v0.5.0` still works for that release. Use
+`trogonstack-weaver-packages@v{version}` for new references.
 
 Releases and their tags are listed on the
 [releases page](https://github.com/TrogonStack/trogonstack-weaver-packages/releases).

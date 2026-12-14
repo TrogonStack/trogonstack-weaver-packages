@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Smoke test the public policy and template URLs for a published release tag"
+set -euo pipefail
+exec ./buildscripts/test_release_packages.sh "$@"
