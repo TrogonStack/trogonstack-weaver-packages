@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/TrogonStack/trogonstack-weaver-packages/compare/trogonstack-weaver-packages@v0.5.0...trogonstack-weaver-packages@v0.6.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* keep Rust library instrumentation independent of the OpenTelemetry SDK ([#87](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/87))
+
+### Features
+
+* Keep Rust library instrumentation independent of the OpenTelemetry SDK ([#87](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/87)) ([6e45ab9](https://github.com/TrogonStack/trogonstack-weaver-packages/commit/6e45ab99d207533cd18496220fc0b6244297f1f7))
+* Preserve generated packages when regeneration fails ([#83](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/83)) ([63335ab](https://github.com/TrogonStack/trogonstack-weaver-packages/commit/63335ab2aefee0f7f268384befc5077d7d0d0feb))
+
+
+### Bug Fixes
+
+* Fail incomplete Weaver test runs ([#79](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/79)) ([567dfb2](https://github.com/TrogonStack/trogonstack-weaver-packages/commit/567dfb2038764bc2b3364d7311bb1cddbdba29db))
+* Reject invalid Go span name templates during registry checks ([#80](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/80)) ([ebc3f0c](https://github.com/TrogonStack/trogonstack-weaver-packages/commit/ebc3f0c083abd65f31ef0ae66c589c317f0a39ec))
+
 ## [0.5.0](https://github.com/TrogonStack/trogonstack-weaver-packages/compare/v0.4.0...v0.5.0) (2026-11-25)
 
 
