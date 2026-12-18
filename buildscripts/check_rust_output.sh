@@ -51,7 +51,6 @@ publish = false
 
 [dependencies]
 opentelemetry = { version = "=${OTEL_RUST_VERSION}", features = ["logs", "metrics", "trace"] }
-opentelemetry_sdk = { version = "=${OTEL_RUST_VERSION}", features = ["logs", "metrics", "trace", "testing"] }
 smallvec = { version = "=1.16.2", features = ["const_generics"] }
 EOF
 
@@ -74,7 +73,6 @@ publish = false
 
 [dependencies]
 opentelemetry = "=${OTEL_RUST_VERSION}"
-opentelemetry_sdk = "=${OTEL_RUST_VERSION}"
 smallvec = { version = "=1.16.2", features = ["const_generics"] }
 EOF
     printf '\nupstream = { path = "upstream" }\n' >>"${crate_dir}/Cargo.toml"
@@ -86,10 +84,26 @@ EOF
     ) || { echo "  FAIL: ${test_name} dependency fails Rust validation."; exit 1; }
   fi
 
+  cat >>"${crate_dir}/Cargo.toml" <<EOF
+
+[dev-dependencies]
+opentelemetry_sdk = { version = "=${OTEL_RUST_VERSION}", features = ["logs", "metrics", "trace", "testing"] }
+EOF
+
+  if [[ "${test_name}" == params ]]; then
+    cat >>"${crate_dir}/Cargo.toml" <<EOF
+opentelemetry-appender-tracing = "=${OTEL_RUST_VERSION}"
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread"] }
+tracing = "=0.1.44"
+tracing-subscriber = "=0.3.23"
+EOF
+  fi
+
   (
     cd "${crate_dir}"
     cargo fmt --all || exit 1
     cargo fmt --all --check || exit 1
+    cargo check --lib || exit 1
     if [[ "${test_name}" == allocations || -f "${test_dir}tests/allocations.rs" ]]; then
       cargo test --release -- --nocapture || exit 1
     else

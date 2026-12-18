@@ -2,6 +2,45 @@
 #![allow(deprecated)]
 use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
 
+pub mod active {
+    use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
+    use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
+
+    pub struct ActiveSpan<A> {
+        context: Context,
+        attributes: PhantomData<fn() -> A>,
+    }
+
+    impl<A> ActiveSpan<A> {
+        pub fn set_status(&self, status: ::opentelemetry::trace::Status) {
+            self.context.span().set_status(status);
+        }
+
+        pub fn record_error(&self, error: &dyn ::std::error::Error) {
+            self.context.span().record_error(error);
+        }
+    }
+
+    impl<A: Into<KeyValue>> ActiveSpan<A> {
+        pub fn set_attributes(&self, attributes: impl IntoIterator<Item = A>) {
+            for attribute in attributes {
+                self.context.span().set_attribute(attribute.into());
+            }
+        }
+    }
+
+    impl<A> Drop for ActiveSpan<A> {
+        fn drop(&mut self) {
+            self.context.span().end();
+        }
+    }
+
+    pub(super) fn run<A, R>(context: Context, operation: impl AsyncFnOnce(&ActiveSpan<A>) -> R) -> impl Future<Output = R> {
+        let active = ActiveSpan { context: context.clone(), attributes: PhantomData };
+        async move { operation(&active).await }.with_context(context)
+    }
+}
+
 {% import "signal_helpers.j2" as h %}
 {% macro name_select(templates, fallback) -%}
 {% if templates %}
@@ -136,6 +175,12 @@ impl From<{{ name }}Attr> for {{ name }}StartAttr {
         }
     }
 }
+
+impl From<{{ name }}Attr> for ::opentelemetry::KeyValue {
+    fn from(value: {{ name }}Attr) -> Self {
+        {{ name }}StartAttr::from(value).into()
+    }
+}
 {% endif %}
 {% if def.name_variants %}
 /// The name template a `{{ def.id }}` span starts with.
@@ -172,6 +217,14 @@ pub struct {{ span }}<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::
 }
 
 impl<S: ::opentelemetry::trace::Span> {{ span }}<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<{{ name ~ "Attr" if def.has_late_attrs else "::std::convert::Infallible" }}>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -230,7 +283,7 @@ impl Default for {{ span }} {
 {% if def.name_doc %}
 {{ def.name_doc | comment }}
 {% endif %}
-pub fn {{ h.signal_fn('start', def.qualified) }}<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>{% if not def.name_derived or def.name_variants %}, name: {{ name }}Name{% endif %}{% for req in def.required %}, {{ h.ident(req.attr_param) }}: {{ h.attr_type(req) }}{% endfor %}{% if def.optional %}, options: impl IntoIterator<Item = {{ name }}StartAttr>{% endif %}) -> {{ span }}<T::Span> {
+pub fn {{ h.signal_fn('start', def.qualified) }}<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>{% if not def.name_derived or def.name_variants %}, name: {{ name }}Name{% endif %}{% for req in def.required %}, {{ h.ident(req.attr_param) }}: {{ h.attr_type(req) }}{% endfor %}{% if def.optional %}, options: impl IntoIterator<Item = {{ name }}StartAttr>{% endif %}) -> {{ span }}<T::Span> {
 {% if def.name_variants %}
 {% set fixed = (def.required | length) + def.name_field_capacity %}
 {% if def.optional %}
@@ -261,17 +314,9 @@ pub fn {{ h.signal_fn('start', def.qualified) }}<T: ::opentelemetry::trace::Trac
         }
 {% endfor %}
     };
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::{{ def.kind | pascal_case }})
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
 {% elif def.name_templates %}
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [{% for req in def.required %}{{ h.attr_kv(req, h.ident(req.attr_param)) }}{% if not loop.last %}, {% endif %}{% endfor %}].into_iter(){% if def.optional %}.chain(options.into_iter().map(::opentelemetry::KeyValue::from)){% endif %}.collect();
     let name = {{ name_select(def.name_templates, def.name_fallback) }};
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::{{ def.kind | pascal_case }})
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
 {% else %}
 {% if def.name_derived %}
     let name = {{ h.literal(def.name_fallback) }};
@@ -279,11 +324,11 @@ pub fn {{ h.signal_fn('start', def.qualified) }}<T: ::opentelemetry::trace::Trac
     let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed({{ span }}::NAME) } else { name.0 };
 {% endif %}
     let attributes: [::opentelemetry::KeyValue; {{ def.required | length }}] = [{% for req in def.required %}{{ h.attr_kv(req, h.ident(req.attr_param)) }}{% if not loop.last %}, {% endif %}{% endfor %}];
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::{{ def.kind | pascal_case }})
-        .with_attributes(attributes{% if def.optional %}.into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from)){% endif %})
-        .start_with_context(tracer.inner(), context);
+{% if def.optional %}
+    let attributes = attributes.into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from));
 {% endif %}
+{% endif %}
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::{{ def.kind | pascal_case }}, attributes);
     {{ span }} { span }
 }
 {% endfor %}

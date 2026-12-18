@@ -1,6 +1,45 @@
 #![allow(deprecated)]
 use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
 
+pub mod active {
+    use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
+    use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
+
+    pub struct ActiveSpan<A> {
+        context: Context,
+        attributes: PhantomData<fn() -> A>,
+    }
+
+    impl<A> ActiveSpan<A> {
+        pub fn set_status(&self, status: ::opentelemetry::trace::Status) {
+            self.context.span().set_status(status);
+        }
+
+        pub fn record_error(&self, error: &dyn ::std::error::Error) {
+            self.context.span().record_error(error);
+        }
+    }
+
+    impl<A: Into<KeyValue>> ActiveSpan<A> {
+        pub fn set_attributes(&self, attributes: impl IntoIterator<Item = A>) {
+            for attribute in attributes {
+                self.context.span().set_attribute(attribute.into());
+            }
+        }
+    }
+
+    impl<A> Drop for ActiveSpan<A> {
+        fn drop(&mut self) {
+            self.context.span().end();
+        }
+    }
+
+    pub(super) fn run<A, R>(context: Context, operation: impl AsyncFnOnce(&ActiveSpan<A>) -> R) -> impl Future<Output = R> {
+        let active = ActiveSpan { context: context.clone(), attributes: PhantomData };
+        async move { operation(&active).await }.with_context(context)
+    }
+}
+
 mod span_name {
     use ::std::fmt::Write as _;
 
@@ -89,12 +128,26 @@ impl From<MyappTaskDispatchAttr> for MyappTaskDispatchStartAttr {
         }
     }
 }
+
+impl From<MyappTaskDispatchAttr> for ::opentelemetry::KeyValue {
+    fn from(value: MyappTaskDispatchAttr) -> Self {
+        MyappTaskDispatchStartAttr::from(value).into()
+    }
+}
 /// Dispatch of a task.
 pub struct MyappTaskDispatch<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
     span: S,
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappTaskDispatch<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<MyappTaskDispatchAttr>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -131,14 +184,11 @@ impl Default for MyappTaskDispatch {
 }
 
 /// The span is named from the first of these templates whose attributes are all set, not empty, and not `_OTHER`: `task {myapp.task.id} failed with {error.type}`. Otherwise it is named `myapp.task.dispatch`.
-pub fn r#start_myapp_task_dispatch<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#error_type: upstream::attribute::ErrorType, r#myapp_task_id: super::attribute::MyappTaskId, options: impl IntoIterator<Item = MyappTaskDispatchStartAttr>) -> MyappTaskDispatch<T::Span> {
+pub fn r#start_myapp_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#error_type: upstream::attribute::ErrorType, r#myapp_task_id: super::attribute::MyappTaskId, options: impl IntoIterator<Item = MyappTaskDispatchStartAttr>) -> MyappTaskDispatch<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#error_type), ::opentelemetry::KeyValue::from(r#myapp_task_id)].into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from)).collect();
     let name = span_name::select(&attributes, "myapp.task.dispatch", &[
         &[span_name::Part::Text("task "), span_name::Part::Attribute("myapp.task.id"), span_name::Part::Text(" failed with "), span_name::Part::Enum("error.type")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappTaskDispatch { span }
 }

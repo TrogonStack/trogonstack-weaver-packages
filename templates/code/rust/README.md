@@ -3,8 +3,10 @@
 Generates typed attributes, metric instruments, span starters, event emitters,
 and entity values from a semantic convention registry using OpenTelemetry Rust.
 
-Stability: Development. Generated code targets `opentelemetry` and
-`opentelemetry_sdk` 0.33.0.
+Stability: Development. Generated code targets the `opentelemetry` 0.33.0
+API. Generated spans use async closures, available since Rust 1.85.
+The application supplies the SDK. Libraries can use the generated types
+with no-op providers or with handles injected by the application.
 
 ## Generate and use a module
 
@@ -26,7 +28,6 @@ Declare `mod semconv;` in the consuming crate and add its dependencies:
 ```toml
 [dependencies]
 opentelemetry = "0.33.0"
-opentelemetry_sdk = "0.33.0"
 smallvec = { version = "=1.16.2", features = ["const_generics"] }
 ```
 
@@ -58,7 +59,7 @@ and the `myapp.task.run` span starter becomes `trace::start_myapp_task_run`.
 | `metric`    | Synchronous instruments and observable counters, up-down counters, and gauges.                 |
 | `trace`     | Span starters, typed names, start attributes, and attributes allowed after starting.           |
 | `event`     | Typed log event emitters and options for attributes, severity, and timestamp.                  |
-| `resource`  | Typed entity values, attribute iterators, and resources carrying the registry schema URL.      |
+| `resource`  | Typed entity values with borrowed and consuming attribute iterators.                           |
 
 Handle modules are emitted when the registry includes their corresponding
 signals. Their `new(provider, options)` constructor takes the exact
@@ -156,8 +157,8 @@ provides unit-specific boundaries; units absent from that map use SDK defaults.
 
 ### Spans
 
-A span starter takes a parent `Context`, a generated tracer, required typed
-attributes, and optional start attributes. A span with `name.templates` is
+A span starter takes a parent `&Context` or a `tracer::SpanStart`, a generated
+tracer, required typed attributes, and optional start attributes. A span with `name.templates` is
 named from the first template whose attributes the starter received, each set,
 not empty, and, for an enum, not `_OTHER`. A placeholder may name a required or
 an optional attribute. A template without placeholders ends the list and is the
@@ -266,16 +267,10 @@ enum is accepted by `set_attributes`. The wrapper exposes `end`,
 `end_with_timestamp`, `record_error`, `set_status`, `span_context`, and
 `is_recording`. Events and links take the late attribute enum, so
 `add_event`, `add_event_with_timestamp`, and `add_link` accept only declared
-attributes; a span with no late attributes takes none. `update_name` is emitted
+attributes. A span with no late attributes takes none. `update_name` is emitted
 for spans with a typed `Name` and is absent when the name is derived from
-templates. The wrapper does not expose the underlying span, so every attribute
-it records is typed. `into_context` transfers the span into a parent context for nested spans and
-normal OpenTelemetry context attachment. The generated tracer and span wrappers
-retain the provider's concrete types. Their default type is the no-op API type;
-`into_context` uses OpenTelemetry's synchronization and type erasure when
-context integration is needed. The typed span is the only generated surface;
-once the span is in a `Context`, the OpenTelemetry API's own `SpanRef` governs
-it, and context propagation is that API's boundary.
+templates. The generated tracer and span wrappers retain the provider's
+concrete types. Their default type is the no-op API type.
 
 A span named from templates collects its start attributes into a `Vec`, which
 the span builder takes without copying, and reads the template values from it.
@@ -283,6 +278,59 @@ A template that matches writes into a `String` preallocated from known literal
 and string lengths plus space for other values, so it allocates once. A literal
 fallback is borrowed. Other spans use a stack array for required attributes and
 chain the optional iterator.
+
+#### Running an async operation
+
+Pass the same parent used to start the span to `in_scope`. It consumes the
+span and returns a future that activates its OpenTelemetry context on each
+poll. The closure borrows a typed handle for recording the result after an
+await. This example uses the [spans fixture](tests/spans/tests/lifetime.rs).
+
+```rust
+let parent = opentelemetry::Context::current();
+let span = trace::start_myapp_task_run(
+    &parent,
+    &tracer,
+    trace::MyappTaskRunName::ByState,
+    attribute::MyappTaskState::Queued,
+    [],
+);
+span.in_scope(&parent, async |active| {
+    let id = run_task().await;
+    active.set_attributes([trace::MyappTaskRunAttr::TaskId(id)]);
+    active.set_status(opentelemetry::trace::Status::Ok);
+}).await;
+```
+
+The active handle accepts only that span's late attributes and exposes
+`set_status` and `record_error`. Completing or dropping the future ends the
+span even if another task retains a context clone. For related tasks, capture
+the current context before spawning with
+`opentelemetry::context::FutureExt::with_current_context`. See the
+[invoice operation](tests/params/tests/operation.rs) for log correlation.
+
+For manual ownership, `into_context` transfers the span to an OpenTelemetry
+`Context`. Its `SpanRef` then governs updates and completion. Both paths use
+OpenTelemetry's type erasure and synchronization when placing a span in a
+context.
+
+#### Sampling links and replaying spans
+
+Use `tracer::SpanStart` in place of the parent argument when the sampler needs
+to see message links or the start time comes from a recording.
+
+```rust
+let start = tracer::SpanStart::new(&parent)
+    .with_link(message_context)
+    .with_start_time(recorded_start);
+let mut span = trace::start_myapp_name_static(start, &tracer, "replay".into());
+span.end_with_timestamp(recorded_end);
+```
+
+Each `with_link` adds a `SpanContext` without attributes. Invalid contexts
+are filtered before sampling. A later `add_link` cannot affect an earlier
+sampling decision. The [consumer test](tests/spans/tests/start.rs) checks
+the sampler inputs and both exported timestamps.
 
 ### Events
 
@@ -307,13 +355,24 @@ remain typed fields, and optional attributes remain variants of the entity's
 attribute enum. Optional storage uses a bounded inline buffer and supports
 heap overflow when the caller supplies more values.
 
-`attributes()` returns an iterator over SDK-owned `KeyValue` values. Borrowed
-export clones only the values needed to give the SDK ownership, without
-building an intermediate attribute vector. Convert an entity with
-`Resource::from(entity)` or `entity.into()` to consume its fields and optional
-values without cloning them. The resource retains the registry schema URL and
-has no implicit SDK detector attributes. `Default` is available only when the
-entity has no required attributes.
+`attributes()` borrows the entity and clones values as needed to yield owned
+`KeyValue` items. `into_attributes()` consumes the entity and moves its fields
+and options into the iterator. Neither builds an intermediate attribute vector.
+`Default` is available only when the entity has no required attributes.
+
+**Migration.** The generated module no longer implements conversion into
+`opentelemetry_sdk::Resource`. Replace `Resource::from(entity)` and
+`entity.into()` in application startup with the following to preserve the
+registry schema URL and the previous behavior without default detectors.
+
+```rust
+let resource = opentelemetry_sdk::Resource::builder_empty()
+    .with_schema_url(entity.into_attributes(), semconv::SCHEMA_URL)
+    .build();
+```
+
+Use `Resource::builder()` if the application also needs the SDK's default
+detectors. Only the application or a test needs the SDK dependency.
 
 ### Refinements and dependencies
 
@@ -403,8 +462,9 @@ mise run weaver:test:templates
 mise run weaver:test:rust
 ```
 
-The Rust check formats generated fixture code in temporary crates, runs consumer
-and documentation tests, verifies compile-fail examples, and runs Clippy with
+The Rust check formats generated fixture code in temporary crates, checks each
+library without an SDK dependency, runs consumer and documentation tests,
+verifies compile-fail examples, and runs Clippy with
 warnings denied. Snapshot checks compare the original Weaver output.
 The allocation fixture runs in release mode with a thread-local counting
 allocator and custom providers that do not allocate while recording. It checks

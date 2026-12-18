@@ -41,16 +41,12 @@ impl MyappHost {
             .chain(::std::iter::once_with(move || ::opentelemetry::KeyValue::from(self.r#myapp_host_name.clone())))
             .chain(self.options.iter().cloned().map(::opentelemetry::KeyValue::from))
     }
-}
 
-impl From<MyappHost> for ::opentelemetry_sdk::Resource {
-    fn from(value: MyappHost) -> Self {
-        let attributes = [
-            ::opentelemetry::KeyValue::from(value.r#myapp_host_name),
-        ].into_iter().chain(value.options.into_iter().map(::opentelemetry::KeyValue::from));
-        ::opentelemetry_sdk::Resource::builder_empty()
-            .with_schema_url(attributes, super::SCHEMA_URL)
-            .build()
+    pub fn into_attributes(self) -> impl Iterator<Item = ::opentelemetry::KeyValue> {
+        [
+            ::opentelemetry::KeyValue::from(self.r#myapp_host_name),
+        ].into_iter()
+            .chain(self.options.into_iter().map(::opentelemetry::KeyValue::from))
     }
 }
 #[derive(Clone, Debug)]
@@ -98,17 +94,13 @@ impl MyappHostWorker {
             .chain(::std::iter::once_with(move || ::opentelemetry::KeyValue::from(self.r#myapp_host_role.clone())))
             .chain(self.options.iter().cloned().map(::opentelemetry::KeyValue::from))
     }
-}
 
-impl From<MyappHostWorker> for ::opentelemetry_sdk::Resource {
-    fn from(value: MyappHostWorker) -> Self {
-        let attributes = [
-            ::opentelemetry::KeyValue::from(value.r#myapp_host_name),
-            ::opentelemetry::KeyValue::from(value.r#myapp_host_role),
-        ].into_iter().chain(value.options.into_iter().map(::opentelemetry::KeyValue::from));
-        ::opentelemetry_sdk::Resource::builder_empty()
-            .with_schema_url(attributes, super::SCHEMA_URL)
-            .build()
+    pub fn into_attributes(self) -> impl Iterator<Item = ::opentelemetry::KeyValue> {
+        [
+            ::opentelemetry::KeyValue::from(self.r#myapp_host_name),
+            ::opentelemetry::KeyValue::from(self.r#myapp_host_role),
+        ].into_iter()
+            .chain(self.options.into_iter().map(::opentelemetry::KeyValue::from))
     }
 }
 #[derive(Clone, Debug)]
@@ -147,15 +139,11 @@ impl MyappQueue {
             .chain(::std::iter::once_with(move || ::opentelemetry::KeyValue::from(self.r#myapp_queue_name.clone())))
             .chain(self.options.iter().cloned().map(::opentelemetry::KeyValue::from))
     }
-}
 
-impl From<MyappQueue> for ::opentelemetry_sdk::Resource {
-    fn from(value: MyappQueue) -> Self {
-        let attributes = [
-            ::opentelemetry::KeyValue::from(value.r#myapp_queue_name),
-        ].into_iter().chain(value.options.into_iter().map(::opentelemetry::KeyValue::from));
-        ::opentelemetry_sdk::Resource::builder_empty()
-            .with_schema_url(attributes, super::SCHEMA_URL)
-            .build()
+    pub fn into_attributes(self) -> impl Iterator<Item = ::opentelemetry::KeyValue> {
+        [
+            ::opentelemetry::KeyValue::from(self.r#myapp_queue_name),
+        ].into_iter()
+            .chain(self.options.into_iter().map(::opentelemetry::KeyValue::from))
     }
 }

@@ -68,18 +68,16 @@ impl {{ name }} {
             .chain(self.options.iter().cloned().map(::opentelemetry::KeyValue::from))
 {% endif %}
     }
-}
 
-impl From<{{ name }}> for ::opentelemetry_sdk::Resource {
-    fn from({{ "value" if def.required or def.optional else "_value" }}: {{ name }}) -> Self {
-        let attributes = [
+    pub fn into_attributes(self) -> impl Iterator<Item = ::opentelemetry::KeyValue> {
+        [
 {% for req in def.required %}
-            {{ s.attr_kv(req, "value." ~ s.ident(req.attr_param)) }},
+            {{ s.attr_kv(req, "self." ~ s.ident(req.attr_param)) }},
 {% endfor %}
-        ].into_iter(){% if def.optional %}.chain(value.options.into_iter().map(::opentelemetry::KeyValue::from)){% endif %};
-        ::opentelemetry_sdk::Resource::builder_empty()
-            .with_schema_url(attributes, super::SCHEMA_URL)
-            .build()
+        ].into_iter()
+{% if def.optional %}
+            .chain(self.options.into_iter().map(::opentelemetry::KeyValue::from))
+{% endif %}
     }
 }
 {% endfor %}

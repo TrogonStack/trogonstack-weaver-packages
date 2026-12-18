@@ -36,15 +36,11 @@ impl Host {
             .chain(::std::iter::once_with(move || ::opentelemetry::KeyValue::from(self.r#host_id.clone())))
             .chain(self.options.iter().cloned().map(::opentelemetry::KeyValue::from))
     }
-}
 
-impl From<Host> for ::opentelemetry_sdk::Resource {
-    fn from(value: Host) -> Self {
-        let attributes = [
-            ::opentelemetry::KeyValue::from(value.r#host_id),
-        ].into_iter().chain(value.options.into_iter().map(::opentelemetry::KeyValue::from));
-        ::opentelemetry_sdk::Resource::builder_empty()
-            .with_schema_url(attributes, super::SCHEMA_URL)
-            .build()
+    pub fn into_attributes(self) -> impl Iterator<Item = ::opentelemetry::KeyValue> {
+        [
+            ::opentelemetry::KeyValue::from(self.r#host_id),
+        ].into_iter()
+            .chain(self.options.into_iter().map(::opentelemetry::KeyValue::from))
     }
 }

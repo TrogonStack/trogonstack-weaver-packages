@@ -1,6 +1,45 @@
 #![allow(deprecated)]
 use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
 
+pub mod active {
+    use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
+    use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
+
+    pub struct ActiveSpan<A> {
+        context: Context,
+        attributes: PhantomData<fn() -> A>,
+    }
+
+    impl<A> ActiveSpan<A> {
+        pub fn set_status(&self, status: ::opentelemetry::trace::Status) {
+            self.context.span().set_status(status);
+        }
+
+        pub fn record_error(&self, error: &dyn ::std::error::Error) {
+            self.context.span().record_error(error);
+        }
+    }
+
+    impl<A: Into<KeyValue>> ActiveSpan<A> {
+        pub fn set_attributes(&self, attributes: impl IntoIterator<Item = A>) {
+            for attribute in attributes {
+                self.context.span().set_attribute(attribute.into());
+            }
+        }
+    }
+
+    impl<A> Drop for ActiveSpan<A> {
+        fn drop(&mut self) {
+            self.context.span().end();
+        }
+    }
+
+    pub(super) fn run<A, R>(context: Context, operation: impl AsyncFnOnce(&ActiveSpan<A>) -> R) -> impl Future<Output = R> {
+        let active = ActiveSpan { context: context.clone(), attributes: PhantomData };
+        async move { operation(&active).await }.with_context(context)
+    }
+}
+
 mod span_name {
     use ::std::fmt::Write as _;
 
@@ -71,6 +110,14 @@ pub struct MyappNameApostrophe<S: ::opentelemetry::trace::Span = ::opentelemetry
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappNameApostrophe<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -104,15 +151,12 @@ impl Default for MyappNameApostrophe {
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `'{worker.host.port}`. Otherwise it is named `myapp.name.apostrophe`.
-pub fn r#start_myapp_name_apostrophe<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameApostrophe<T::Span> {
+pub fn r#start_myapp_name_apostrophe<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameApostrophe<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#worker_host_port)].into_iter().collect();
     let name = span_name::select(&attributes, "myapp.name.apostrophe", &[
         &[span_name::Part::Text("\u{0027}"), span_name::Part::Attribute("worker.host.port")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameApostrophe { span }
 }
 /// A span named from array values.
@@ -121,6 +165,14 @@ pub struct MyappNameArrays<S: ::opentelemetry::trace::Span = ::opentelemetry::tr
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappNameArrays<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -154,15 +206,12 @@ impl Default for MyappNameArrays {
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}`. Otherwise it is named `myapp.name.arrays`.
-pub fn r#start_myapp_name_arrays<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#myapp_array_flags: super::attribute::MyappArrayFlags, r#myapp_array_indices: super::attribute::MyappArrayIndices, r#myapp_array_samples: super::attribute::MyappArraySamples, r#myapp_array_tags: super::attribute::MyappArrayTags) -> MyappNameArrays<T::Span> {
+pub fn r#start_myapp_name_arrays<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#myapp_array_flags: super::attribute::MyappArrayFlags, r#myapp_array_indices: super::attribute::MyappArrayIndices, r#myapp_array_samples: super::attribute::MyappArraySamples, r#myapp_array_tags: super::attribute::MyappArrayTags) -> MyappNameArrays<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#myapp_array_flags), ::opentelemetry::KeyValue::from(r#myapp_array_indices), ::opentelemetry::KeyValue::from(r#myapp_array_samples), ::opentelemetry::KeyValue::from(r#myapp_array_tags)].into_iter().collect();
     let name = span_name::select(&attributes, "myapp.name.arrays", &[
         &[span_name::Part::Attribute("myapp.array.tags"), span_name::Part::Text(":"), span_name::Part::Attribute("myapp.array.indices"), span_name::Part::Text(":"), span_name::Part::Attribute("myapp.array.samples"), span_name::Part::Text(":"), span_name::Part::Attribute("myapp.array.flags")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameArrays { span }
 }
 /// Synthetic escaped name.
@@ -171,6 +220,14 @@ pub struct MyappNameBackslash<S: ::opentelemetry::trace::Span = ::opentelemetry:
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappNameBackslash<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -204,15 +261,12 @@ impl Default for MyappNameBackslash {
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `\{worker.host.port}`. Otherwise it is named `myapp.name.backslash`.
-pub fn r#start_myapp_name_backslash<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameBackslash<T::Span> {
+pub fn r#start_myapp_name_backslash<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameBackslash<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#worker_host_port)].into_iter().collect();
     let name = span_name::select(&attributes, "myapp.name.backslash", &[
         &[span_name::Part::Text("\\"), span_name::Part::Attribute("worker.host.port")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameBackslash { span }
 }
 /// Synthetic escaped name.
@@ -221,6 +275,14 @@ pub struct MyappNameControl<S: ::opentelemetry::trace::Span = ::opentelemetry::t
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappNameControl<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -254,15 +316,12 @@ impl Default for MyappNameControl {
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `\b{worker.host.port}`. Otherwise it is named `myapp.name.control`.
-pub fn r#start_myapp_name_control<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameControl<T::Span> {
+pub fn r#start_myapp_name_control<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameControl<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#worker_host_port)].into_iter().collect();
     let name = span_name::select(&attributes, "myapp.name.control", &[
         &[span_name::Part::Text("\u{0008}"), span_name::Part::Attribute("worker.host.port")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameControl { span }
 }
 /// A span named from a floating point value.
@@ -271,6 +330,14 @@ pub struct MyappNameFloat<S: ::opentelemetry::trace::Span = ::opentelemetry::tra
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappNameFloat<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -304,15 +371,12 @@ impl Default for MyappNameFloat {
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `{myapp.number.value}`. Otherwise it is named `myapp.name.float`.
-pub fn r#start_myapp_name_float<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#myapp_number_value: super::attribute::MyappNumberValue) -> MyappNameFloat<T::Span> {
+pub fn r#start_myapp_name_float<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#myapp_number_value: super::attribute::MyappNumberValue) -> MyappNameFloat<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#myapp_number_value)].into_iter().collect();
     let name = span_name::select(&attributes, "myapp.name.float", &[
         &[span_name::Part::Attribute("myapp.number.value")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameFloat { span }
 }
 #[derive(Clone, Debug, Default)]
@@ -335,6 +399,14 @@ pub struct MyappNameStatic<S: ::opentelemetry::trace::Span = ::opentelemetry::tr
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappNameStatic<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -371,13 +443,10 @@ impl Default for MyappNameStatic {
     }
 }
 
-pub fn r#start_myapp_name_static<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, name: MyappNameStaticName) -> MyappNameStatic<T::Span> {
+pub fn r#start_myapp_name_static<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappNameStaticName) -> MyappNameStatic<T::Span> {
     let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed(MyappNameStatic::NAME) } else { name.0 };
     let attributes: [::opentelemetry::KeyValue; 0] = [];
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameStatic { span }
 }
 /// Synthetic escaped name.
@@ -386,6 +455,14 @@ pub struct MyappNameUnicode<S: ::opentelemetry::trace::Span = ::opentelemetry::t
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappNameUnicode<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -419,15 +496,12 @@ impl Default for MyappNameUnicode {
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `é{worker.host.port}`. Otherwise it is named `myapp.name.unicode`.
-pub fn r#start_myapp_name_unicode<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameUnicode<T::Span> {
+pub fn r#start_myapp_name_unicode<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameUnicode<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#worker_host_port)].into_iter().collect();
     let name = span_name::select(&attributes, "myapp.name.unicode", &[
         &[span_name::Part::Text("é"), span_name::Part::Attribute("worker.host.port")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameUnicode { span }
 }
 #[derive(Clone, Debug, Default)]
@@ -452,6 +526,14 @@ pub struct MyappQueueDrain<S: ::opentelemetry::trace::Span = ::opentelemetry::tr
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappQueueDrain<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -488,13 +570,10 @@ impl Default for MyappQueueDrain {
     }
 }
 #[deprecated(note = "Drain queues by dispatching their tasks instead.")]
-pub fn r#start_myapp_queue_drain<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, name: MyappQueueDrainName) -> MyappQueueDrain<T::Span> {
+pub fn r#start_myapp_queue_drain<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappQueueDrainName) -> MyappQueueDrain<T::Span> {
     let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed(MyappQueueDrain::NAME) } else { name.0 };
     let attributes: [::opentelemetry::KeyValue; 0] = [];
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Consumer)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Consumer, attributes);
     MyappQueueDrain { span }
 }
 #[derive(Clone, Debug)]
@@ -529,6 +608,12 @@ impl From<MyappTaskDispatchAttr> for MyappTaskDispatchStartAttr {
         }
     }
 }
+
+impl From<MyappTaskDispatchAttr> for ::opentelemetry::KeyValue {
+    fn from(value: MyappTaskDispatchAttr) -> Self {
+        MyappTaskDispatchStartAttr::from(value).into()
+    }
+}
 /// The name template a `myapp.task.dispatch` span starts with.
 #[derive(Clone, Debug)]
 pub enum MyappTaskDispatchName {
@@ -545,6 +630,14 @@ pub struct MyappTaskDispatch<S: ::opentelemetry::trace::Span = ::opentelemetry::
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappTaskDispatch<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<MyappTaskDispatchAttr>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -581,7 +674,7 @@ impl Default for MyappTaskDispatch {
 }
 
 /// The span is named from the template that `name` chooses. If a value of that template is empty, the span is named from the first other template whose attributes are all set and not empty, in this order: `dispatch {worker.host.name}:{worker.host.port}`. Otherwise it is named `dispatch`.
-pub fn r#start_myapp_task_dispatch<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, name: MyappTaskDispatchName, r#worker_host_name: super::attribute::WorkerHostName, r#worker_host_port: super::attribute::WorkerHostPort, options: impl IntoIterator<Item = MyappTaskDispatchStartAttr>) -> MyappTaskDispatch<T::Span> {
+pub fn r#start_myapp_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappTaskDispatchName, r#worker_host_name: super::attribute::WorkerHostName, r#worker_host_port: super::attribute::WorkerHostPort, options: impl IntoIterator<Item = MyappTaskDispatchStartAttr>) -> MyappTaskDispatch<T::Span> {
     let options = options.into_iter();
     let mut attributes = ::std::vec::Vec::with_capacity(2 + options.size_hint().0);
     attributes.extend([::opentelemetry::KeyValue::from(r#worker_host_name), ::opentelemetry::KeyValue::from(r#worker_host_port)]);
@@ -597,10 +690,7 @@ pub fn r#start_myapp_task_dispatch<T: ::opentelemetry::trace::Tracer>(context: &
             ::std::borrow::Cow::Borrowed("dispatch")
         }
     };
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Client)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Client, attributes);
     MyappTaskDispatch { span }
 }
 #[derive(Clone, Debug)]
@@ -635,6 +725,12 @@ impl From<MyappTaskRetryAttr> for MyappTaskRetryStartAttr {
         }
     }
 }
+
+impl From<MyappTaskRetryAttr> for ::opentelemetry::KeyValue {
+    fn from(value: MyappTaskRetryAttr) -> Self {
+        MyappTaskRetryStartAttr::from(value).into()
+    }
+}
 /// The name template a `myapp.task.retry` span starts with.
 #[derive(Clone, Debug)]
 pub enum MyappTaskRetryName {
@@ -651,6 +747,14 @@ pub struct MyappTaskRetry<S: ::opentelemetry::trace::Span = ::opentelemetry::tra
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappTaskRetry<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<MyappTaskRetryAttr>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -687,7 +791,7 @@ impl Default for MyappTaskRetry {
 }
 
 /// The span is named from the template that `name` chooses. If a value of that template is empty or `_OTHER`, the span is named from the first other template whose attributes are all set, not empty, and not `_OTHER`, in this order: `retry {worker.host.name}:{worker.host.port}`, `retry {myapp.task.state}`. Otherwise it is named `retry`.
-pub fn r#start_myapp_task_retry<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, name: MyappTaskRetryName, r#myapp_task_state: super::attribute::MyappTaskState, options: impl IntoIterator<Item = MyappTaskRetryStartAttr>) -> MyappTaskRetry<T::Span> {
+pub fn r#start_myapp_task_retry<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappTaskRetryName, r#myapp_task_state: super::attribute::MyappTaskState, options: impl IntoIterator<Item = MyappTaskRetryStartAttr>) -> MyappTaskRetry<T::Span> {
     let options = options.into_iter();
     let mut attributes = ::std::vec::Vec::with_capacity(3 + options.size_hint().0);
     attributes.extend([::opentelemetry::KeyValue::from(r#myapp_task_state)]);
@@ -713,10 +817,7 @@ pub fn r#start_myapp_task_retry<T: ::opentelemetry::trace::Tracer>(context: &::o
             ::std::borrow::Cow::Borrowed("retry")
         }
     };
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappTaskRetry { span }
 }
 #[derive(Clone, Debug)]
@@ -747,6 +848,12 @@ impl From<MyappTaskRunAttr> for MyappTaskRunStartAttr {
         }
     }
 }
+
+impl From<MyappTaskRunAttr> for ::opentelemetry::KeyValue {
+    fn from(value: MyappTaskRunAttr) -> Self {
+        MyappTaskRunStartAttr::from(value).into()
+    }
+}
 /// The name template a `myapp.task.run` span starts with.
 #[derive(Clone, Debug)]
 pub enum MyappTaskRunName {
@@ -761,6 +868,14 @@ pub struct MyappTaskRun<S: ::opentelemetry::trace::Span = ::opentelemetry::trace
 }
 
 impl<S: ::opentelemetry::trace::Span> MyappTaskRun<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<MyappTaskRunAttr>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -797,7 +912,7 @@ impl Default for MyappTaskRun {
 }
 
 /// The span is named from the template that `name` chooses. If a value of that template is empty or `_OTHER`, the span is named from the first other template whose attributes are all set, not empty, and not `_OTHER`, in this order: `run {myapp.task.id}`, `run {myapp.task.state}`. Otherwise it is named `myapp.task.run`.
-pub fn r#start_myapp_task_run<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, name: MyappTaskRunName, r#myapp_task_state: super::attribute::MyappTaskState, options: impl IntoIterator<Item = MyappTaskRunStartAttr>) -> MyappTaskRun<T::Span> {
+pub fn r#start_myapp_task_run<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappTaskRunName, r#myapp_task_state: super::attribute::MyappTaskState, options: impl IntoIterator<Item = MyappTaskRunStartAttr>) -> MyappTaskRun<T::Span> {
     let options = options.into_iter();
     let mut attributes = ::std::vec::Vec::with_capacity(2 + options.size_hint().0);
     attributes.extend([::opentelemetry::KeyValue::from(r#myapp_task_state)]);
@@ -818,10 +933,7 @@ pub fn r#start_myapp_task_run<T: ::opentelemetry::trace::Tracer>(context: &::ope
             ])
         }
     };
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappTaskRun { span }
 }
 #[derive(Clone, Debug)]
@@ -851,6 +963,12 @@ impl From<WorkerTaskDispatchAttr> for WorkerTaskDispatchStartAttr {
         }
     }
 }
+
+impl From<WorkerTaskDispatchAttr> for ::opentelemetry::KeyValue {
+    fn from(value: WorkerTaskDispatchAttr) -> Self {
+        WorkerTaskDispatchStartAttr::from(value).into()
+    }
+}
 /// The name template a `worker.task.dispatch` span starts with.
 #[derive(Clone, Debug)]
 pub enum WorkerTaskDispatchName {
@@ -867,6 +985,14 @@ pub struct WorkerTaskDispatch<S: ::opentelemetry::trace::Span = ::opentelemetry:
 }
 
 impl<S: ::opentelemetry::trace::Span> WorkerTaskDispatch<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<WorkerTaskDispatchAttr>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -903,7 +1029,7 @@ impl Default for WorkerTaskDispatch {
 }
 
 /// The span is named from the template that `name` chooses. If a value of that template is empty, the span is named from the first other template whose attributes are all set and not empty, in this order: `dispatch {worker.host.name}:{worker.host.port}`. Otherwise it is named `dispatch`.
-pub fn r#start_worker_task_dispatch<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, name: WorkerTaskDispatchName, r#myapp_task_attempt: super::attribute::MyappTaskAttempt, r#worker_host_name: super::attribute::WorkerHostName, r#worker_host_port: super::attribute::WorkerHostPort, options: impl IntoIterator<Item = WorkerTaskDispatchStartAttr>) -> WorkerTaskDispatch<T::Span> {
+pub fn r#start_worker_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: WorkerTaskDispatchName, r#myapp_task_attempt: super::attribute::MyappTaskAttempt, r#worker_host_name: super::attribute::WorkerHostName, r#worker_host_port: super::attribute::WorkerHostPort, options: impl IntoIterator<Item = WorkerTaskDispatchStartAttr>) -> WorkerTaskDispatch<T::Span> {
     let options = options.into_iter();
     let mut attributes = ::std::vec::Vec::with_capacity(3 + options.size_hint().0);
     attributes.extend([::opentelemetry::KeyValue::from(r#myapp_task_attempt), ::opentelemetry::KeyValue::from(r#worker_host_name), ::opentelemetry::KeyValue::from(r#worker_host_port)]);
@@ -919,9 +1045,6 @@ pub fn r#start_worker_task_dispatch<T: ::opentelemetry::trace::Tracer>(context: 
             ::std::borrow::Cow::Borrowed("dispatch")
         }
     };
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Client)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Client, attributes);
     WorkerTaskDispatch { span }
 }
