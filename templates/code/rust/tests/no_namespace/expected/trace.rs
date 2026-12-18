@@ -70,6 +70,7 @@ impl From<HeartbeatAttr> for ::opentelemetry::KeyValue {
         HeartbeatStartAttr::from(value).into()
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug, Default)]
 pub struct HeartbeatName(::std::borrow::Cow<'static, str>);
 
@@ -85,6 +86,7 @@ impl From<::std::borrow::Cow<'static, str>> for HeartbeatName {
     fn from(value: ::std::borrow::Cow<'static, str>) -> Self { Self(value) }
 }
 /// A periodic liveness signal.
+#[repr(transparent)]
 pub struct Heartbeat<S> {
     span: S,
 }

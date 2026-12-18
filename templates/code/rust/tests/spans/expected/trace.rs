@@ -105,6 +105,7 @@ mod span_name {
 }
 
 /// Synthetic escaped name.
+#[repr(transparent)]
 pub struct MyappNameApostrophe<S> {
     span: S,
 }
@@ -154,6 +155,7 @@ pub fn r#start_myapp_name_apostrophe<'a, T: ::opentelemetry::trace::Tracer>(cont
     MyappNameApostrophe { span }
 }
 /// A span named from array values.
+#[repr(transparent)]
 pub struct MyappNameArrays<S> {
     span: S,
 }
@@ -203,6 +205,7 @@ pub fn r#start_myapp_name_arrays<'a, T: ::opentelemetry::trace::Tracer>(context:
     MyappNameArrays { span }
 }
 /// Synthetic escaped name.
+#[repr(transparent)]
 pub struct MyappNameBackslash<S> {
     span: S,
 }
@@ -252,6 +255,7 @@ pub fn r#start_myapp_name_backslash<'a, T: ::opentelemetry::trace::Tracer>(conte
     MyappNameBackslash { span }
 }
 /// Synthetic escaped name.
+#[repr(transparent)]
 pub struct MyappNameControl<S> {
     span: S,
 }
@@ -301,6 +305,7 @@ pub fn r#start_myapp_name_control<'a, T: ::opentelemetry::trace::Tracer>(context
     MyappNameControl { span }
 }
 /// A span named from a floating point value.
+#[repr(transparent)]
 pub struct MyappNameFloat<S> {
     span: S,
 }
@@ -349,6 +354,7 @@ pub fn r#start_myapp_name_float<'a, T: ::opentelemetry::trace::Tracer>(context: 
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameFloat { span }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug, Default)]
 pub struct MyappNameStaticName(::std::borrow::Cow<'static, str>);
 
@@ -364,6 +370,7 @@ impl From<::std::borrow::Cow<'static, str>> for MyappNameStaticName {
     fn from(value: ::std::borrow::Cow<'static, str>) -> Self { Self(value) }
 }
 /// A span with an unconstrained caller supplied name.
+#[repr(transparent)]
 pub struct MyappNameStatic<S> {
     span: S,
 }
@@ -414,6 +421,7 @@ pub fn r#start_myapp_name_static<'a, T: ::opentelemetry::trace::Tracer>(context:
     MyappNameStatic { span }
 }
 /// Synthetic escaped name.
+#[repr(transparent)]
 pub struct MyappNameUnicode<S> {
     span: S,
 }
@@ -462,6 +470,7 @@ pub fn r#start_myapp_name_unicode<'a, T: ::opentelemetry::trace::Tracer>(context
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameUnicode { span }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug, Default)]
 pub struct MyappQueueDrainName(::std::borrow::Cow<'static, str>);
 
@@ -479,6 +488,7 @@ impl From<::std::borrow::Cow<'static, str>> for MyappQueueDrainName {
 /// Removing every task from a queue.
 /// Opt-in: record only when the user requests it.
 #[deprecated(note = "Drain queues by dispatching their tasks instead.")]
+#[repr(transparent)]
 pub struct MyappQueueDrain<S> {
     span: S,
 }
@@ -577,6 +587,7 @@ pub enum MyappTaskDispatchName {
 /// The scheduler handing a task to a worker.
 ///
 /// Ends when the worker accepts the task.
+#[repr(transparent)]
 pub struct MyappTaskDispatch<S> {
     span: S,
 }
@@ -688,6 +699,7 @@ pub enum MyappTaskRetryName {
     Fallback,
 }
 /// A retry of a task.
+#[repr(transparent)]
 pub struct MyappTaskRetry<S> {
     span: S,
 }
@@ -803,6 +815,7 @@ pub enum MyappTaskRunName {
     ByState,
 }
 /// One run of a task.
+#[repr(transparent)]
 pub struct MyappTaskRun<S> {
     span: S,
 }
@@ -914,6 +927,7 @@ pub enum WorkerTaskDispatchName {
 /// The scheduler handing a task to a worker.
 ///
 /// Ends when the worker accepts the task.
+#[repr(transparent)]
 pub struct WorkerTaskDispatch<S> {
     span: S,
 }

@@ -9,6 +9,7 @@ use generated_semconv::{
 use opentelemetry::logs::{AnyValue, NoopLoggerProvider, Severity};
 use opentelemetry::trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState};
 use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider};
+use std::cell::Cell;
 
 #[test]
 fn typed_events_have_schema_timestamps_severity_attributes_and_trace_context() {
@@ -107,15 +108,17 @@ fn typed_events_have_schema_timestamps_severity_attributes_and_trace_context() {
     );
 }
 
-struct DisabledProvider;
-struct DisabledLogger;
-impl opentelemetry::logs::LoggerProvider for DisabledProvider {
-    type Logger = DisabledLogger;
-    fn logger_with_scope(&self, _: opentelemetry::InstrumentationScope) -> DisabledLogger {
-        DisabledLogger
+struct DisabledProvider<'a>(&'a Cell<Option<Severity>>);
+struct DisabledLogger<'a>(&'a Cell<Option<Severity>>);
+
+impl<'a> opentelemetry::logs::LoggerProvider for DisabledProvider<'a> {
+    type Logger = DisabledLogger<'a>;
+    fn logger_with_scope(&self, _: opentelemetry::InstrumentationScope) -> Self::Logger {
+        DisabledLogger(self.0)
     }
 }
-impl opentelemetry::logs::Logger for DisabledLogger {
+
+impl opentelemetry::logs::Logger for DisabledLogger<'_> {
     type LogRecord = opentelemetry_sdk::logs::SdkLogRecord;
     fn create_log_record(&self) -> Self::LogRecord {
         panic!("disabled events must not create a record")
@@ -124,11 +127,7 @@ impl opentelemetry::logs::Logger for DisabledLogger {
         panic!("disabled events must not emit a record")
     }
     fn event_enabled(&self, severity: Severity, target: &str, name: Option<&str>) -> bool {
-        assert_eq!(
-            severity,
-            Severity::Error,
-            "filtered events must not reach the provider"
-        );
+        assert_eq!(self.0.replace(Some(severity)), None);
         assert_eq!(target, "");
         assert_eq!(name, Some("myapp.task.finished"));
         false
@@ -136,25 +135,23 @@ impl opentelemetry::logs::Logger for DisabledLogger {
 }
 
 #[test]
-fn minimum_severity_skips_provider_lookup_and_record_creation() {
-    let logger = logger::Logger::new(&DisabledProvider, InstrumentationOptions::default())
-        .with_minimum_severity(Severity::Info);
-    event::emit_myapp_task_finished(
-        &opentelemetry::Context::new(),
-        &logger,
-        attribute::MyappTaskState::Done,
-        [event::MyappTaskFinishedOption::Severity(Severity::Debug)],
-    );
-}
-
-#[test]
-fn disabled_events_are_checked_before_record_creation() {
-    event::emit_myapp_task_finished(
-        &opentelemetry::Context::new(),
-        &logger::Logger::new(&DisabledProvider, InstrumentationOptions::default()),
-        attribute::MyappTaskState::Done,
-        [event::MyappTaskFinishedOption::Severity(Severity::Error)],
-    );
+fn the_injected_logger_decides_before_record_creation() {
+    let checked = Cell::new(None);
+    let logger = logger::Logger::new(&DisabledProvider(&checked), InstrumentationOptions::default());
+    for severity in [
+        Severity::Trace,
+        Severity::Debug,
+        Severity::Info,
+        Severity::Error,
+    ] {
+        event::emit_myapp_task_finished(
+            &opentelemetry::Context::new(),
+            &logger,
+            attribute::MyappTaskState::Done,
+            [event::MyappTaskFinishedOption::Severity(severity)],
+        );
+        assert_eq!(checked.take(), Some(severity));
+    }
 }
 
 const _: &str = event::MyappTaskFinished::NAME;

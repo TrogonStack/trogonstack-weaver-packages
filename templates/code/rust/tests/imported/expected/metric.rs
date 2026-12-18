@@ -12,6 +12,7 @@ impl From<EdgeUpstreamDurationAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Time spent waiting on an upstream server.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct EdgeUpstreamDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -48,6 +49,7 @@ impl From<MyappTaskFailedAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Number of tasks that failed.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFailed {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -70,6 +72,7 @@ impl MyappTaskFailed {
         self.instrument.add(value, &attributes);
     }
 }
+#[repr(transparent)]
 pub struct MyappTaskFailedObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -83,6 +86,7 @@ impl MyappTaskFailedObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFailedObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,

@@ -30,6 +30,7 @@ impl<'a> From<&'a Context> for SpanStart<'a> {
     fn from(parent: &'a Context) -> Self { Self::new(parent) }
 }
 
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub struct Tracer<T: opentelemetry::trace::Tracer>(T);
 

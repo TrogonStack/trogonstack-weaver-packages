@@ -1,5 +1,6 @@
 #![allow(deprecated)]
 /// Synthetic count.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct CapsHttp2STATUSCount {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -20,6 +21,7 @@ impl CapsHttp2STATUSCount {
         self.instrument.add(value, &attributes);
     }
 }
+#[repr(transparent)]
 pub struct CapsHttp2STATUSCountObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -31,6 +33,7 @@ impl CapsHttp2STATUSCountObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct CapsHttp2STATUSCountObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,

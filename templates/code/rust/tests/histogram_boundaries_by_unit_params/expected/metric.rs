@@ -1,5 +1,6 @@
 #![allow(deprecated)]
 /// Time a task took from start to finish.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -21,6 +22,7 @@ impl MyappTaskDuration {
     }
 }
 /// Time a task waited in the queue, in minutes.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskQueueWait {
     instrument: ::opentelemetry::metrics::Histogram<f64>,

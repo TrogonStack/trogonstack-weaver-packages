@@ -1,0 +1,1 @@
+expected `&Logger<_>`, found `&NoopLogger`

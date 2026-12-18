@@ -12,6 +12,7 @@ impl From<ProbeOptionalAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Measurements with optional numeric attributes.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct ProbeOptional {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -34,6 +35,7 @@ impl ProbeOptional {
         self.instrument.add(value, &attributes);
     }
 }
+#[repr(transparent)]
 pub struct ProbeOptionalObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -47,6 +49,7 @@ impl ProbeOptionalObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct ProbeOptionalObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,
@@ -65,6 +68,7 @@ impl ProbeOptionalObservable {
     }
 }
 /// Measurements with a required numeric attribute.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct ProbeRequired {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -85,6 +89,7 @@ impl ProbeRequired {
         self.instrument.add(value, &attributes);
     }
 }
+#[repr(transparent)]
 pub struct ProbeRequiredObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -96,6 +101,7 @@ impl ProbeRequiredObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct ProbeRequiredObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,

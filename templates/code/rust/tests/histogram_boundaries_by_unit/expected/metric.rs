@@ -1,5 +1,6 @@
 #![allow(deprecated)]
 /// Time a task took from start to finish.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -22,6 +23,7 @@ impl MyappTaskDuration {
     }
 }
 /// Time between a task being queued and started.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskLatency {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -44,6 +46,7 @@ impl MyappTaskLatency {
     }
 }
 /// Time a retried task took from start to finish.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskRetryDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -66,6 +69,7 @@ impl MyappTaskRetryDuration {
     }
 }
 /// Size of a task's payload.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskSize {
     instrument: ::opentelemetry::metrics::Histogram<f64>,

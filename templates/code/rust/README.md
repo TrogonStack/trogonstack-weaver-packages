@@ -55,7 +55,7 @@ and the `myapp.task.run` span starter becomes `trace::start_myapp_task_run`.
 | `scope`     | Scope attributes configuration; package identity is fixed.                                     |
 | `meter`     | Schema-aware `Meter` built from a meter provider.                                              |
 | `tracer`    | Schema-aware `Tracer<T>` built from a tracer provider.                                         |
-| `logger`    | Schema-aware `Logger<L>` built from a logger provider, with a configurable minimum severity.   |
+| `logger`    | Schema-aware `Logger<L>` built from a logger provider.                                         |
 | `metric`    | Synchronous instruments and observable counters, up-down counters, and gauges.                 |
 | `trace`     | Span starters, typed names, start attributes, and attributes allowed after starting.           |
 | `event`     | Typed log event emitters and options for attributes, severity, and timestamp.                  |
@@ -76,10 +76,16 @@ let tracer = semconv::tracer::Tracer::new(&provider, options);
 
 Use `InstrumentationOptions::default()` when no scope attributes are needed.
 
-The schema-scoped meter, tracer, and logger are consumed only through the
-generated instruments, span starters, and emitters. They do not expose the
-underlying OpenTelemetry handle, so callers cannot record untyped attributes
-through them.
+The generated meter, tracer and logger bind the registry's instrumentation
+scope to the typed instruments, span starters and emitters. For example,
+an invoice emitter requires the generated logger and a `BillingInvoiceId`.
+Passing a raw logger or a `BillingCurrency` in place of the ID fails to
+compile, even though both attribute types wrap strings.
+
+The single-field wrappers use `#[repr(transparent)]` so they have the same
+layout as the values they wrap. A `Logger<L>` stores just `L`. It adds no
+filter, allocation or dispatch layer. Preparing attributes and recording
+telemetry still have their usual costs.
 
 ### Supply the instruments at startup
 
@@ -358,21 +364,17 @@ and timestamp. Event severity defaults to Info. The emitter sets the observed
 timestamp and copies a valid trace context from the supplied `Context`.
 
 Define diagnostics as registry events, including those used only during an
-investigation. The application sets the minimum severity from configuration
-when constructing the logger. The library reports each occurrence at its
-own severity using that injected logger. The [invoice operation](tests/params/tests/operation.rs)
-runs the same calls with different thresholds.
+investigation. The application configures filtering on its OpenTelemetry
+provider and passes a typed logger to the worker.
 
 ```rust
 use semconv::{logger::Logger, options::InstrumentationOptions};
 
-let logger = Logger::new(&provider, InstrumentationOptions::default())
-    .with_minimum_severity(config.minimum_severity);
+let logger = Logger::new(&provider, InstrumentationOptions::default());
 let worker = Worker::new(logger);
 ```
 
-Inside the worker, the generated emitter checks the threshold before
-creating an OpenTelemetry record.
+The worker supplies the severity of the event.
 
 ```rust
 use opentelemetry::{logs::Severity, Context};
@@ -398,13 +400,12 @@ impl<L: opentelemetry::logs::Logger> Worker<L> {
 }
 ```
 
-At Info the logger skips this Debug event before consulting the provider.
-At Debug it asks the underlying logger's `event_enabled` whether to create
-the record. The provider can still decline it. Both settings require a
-typed invoice ID. A logger constructed without `with_minimum_severity`
-defaults to Trace, preserving the provider's existing filtering behavior.
-An `opt_in` requirement in the registry documents intent and does not set
-the threshold.
+The emitter calls the underlying OpenTelemetry logger's `event_enabled`
+with the severity and registered name before creating a record. The
+[invoice operation](tests/params/tests/operation.rs) configures an
+application-owned SDK processor that accepts this event at Debug and
+skips it at Info. The generated logger has no threshold setting. An
+`opt_in` requirement in the registry documents intent and sets no filter.
 
 The last severity and timestamp options win. Declared attribute options remain
 typed until the enabled check succeeds, so disabled events avoid attribute

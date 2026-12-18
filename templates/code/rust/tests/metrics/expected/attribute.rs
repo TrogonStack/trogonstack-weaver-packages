@@ -58,6 +58,7 @@ impl From<AuthMethod> for ::opentelemetry::logs::AnyValue {
 
 /// Whether the attempt succeeded.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(transparent)]
 pub struct AuthSuccess(bool);
 
 #[allow(deprecated)]
@@ -99,6 +100,7 @@ impl From<AuthSuccess> for ::opentelemetry::logs::AnyValue {
 
 /// Unique identifier of the task.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappTaskId(::opentelemetry::StringValue);
 
 #[allow(deprecated)]

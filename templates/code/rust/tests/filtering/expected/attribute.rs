@@ -58,6 +58,7 @@ impl From<AuthMethod> for ::opentelemetry::logs::AnyValue {
 
 /// Identifier of the authenticated user.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct AuthUserId(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -125,6 +126,7 @@ impl From<AuthUserId> for ::opentelemetry::logs::AnyValue {
 ///
 /// The scheduler sets it on every task it passes along to `myapp.task.state`. Workers never set it themselves.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct TaskAssignedBy(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -190,6 +192,7 @@ impl From<TaskAssignedBy> for ::opentelemetry::logs::AnyValue {
 
 /// Whether the task was cancelled.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(transparent)]
 pub struct TaskCancelled(bool);
 
 #[allow(deprecated)]
@@ -233,6 +236,7 @@ impl From<TaskCancelled> for ::opentelemetry::logs::AnyValue {
 ///
 /// The identifier is assigned by the scheduler and stays stable across retries.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct TaskId(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -348,6 +352,7 @@ impl From<TaskPreemptible> for ::opentelemetry::logs::AnyValue {
 
 /// Number of times the task was retried.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(transparent)]
 pub struct TaskRetries(i64);
 
 #[allow(deprecated)]
@@ -439,6 +444,7 @@ impl From<TaskSampleRate> for ::opentelemetry::logs::AnyValue {
 
 /// Shards the task touched.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct TaskShardIds(Vec<i64>);
 
 #[allow(deprecated)]
@@ -553,6 +559,7 @@ impl From<TaskState> for ::opentelemetry::logs::AnyValue {
 
 /// Tags attached to the task.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct TaskTags(Vec<::opentelemetry::StringValue>);
 
 #[allow(deprecated)]

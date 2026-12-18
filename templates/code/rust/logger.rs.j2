@@ -1,32 +1,14 @@
 {%- filter trim %}
 use super::options::InstrumentationOptions;
-use ::opentelemetry::logs::Severity;
 
+#[repr(transparent)]
 #[derive(Clone, Debug)]
-pub struct Logger<L: opentelemetry::logs::Logger> {
-    inner: L,
-    minimum_severity: Severity,
-}
+pub struct Logger<L: opentelemetry::logs::Logger>(L);
 
 impl<L: opentelemetry::logs::Logger> Logger<L> {
     pub fn new<P: opentelemetry::logs::LoggerProvider<Logger = L> + ?Sized>(provider: &P, options: InstrumentationOptions) -> Self {
-        Self {
-            inner: provider.logger_with_scope(options.scope.into()),
-            minimum_severity: Severity::Trace,
-        }
+        Self(provider.logger_with_scope(options.scope.into()))
     }
-
-    /// Skip events below this severity before consulting the provider. Defaults to Trace.
-    #[must_use]
-    pub fn with_minimum_severity(mut self, minimum: Severity) -> Self {
-        self.minimum_severity = minimum;
-        self
-    }
-
-    pub(super) fn event_enabled(&self, severity: Severity, name: &'static str) -> bool {
-        severity >= self.minimum_severity && self.inner.event_enabled(severity, "", Some(name))
-    }
-
-    pub(super) fn inner(&self) -> &L { &self.inner }
+    pub(super) fn inner(&self) -> &L { &self.0 }
 }
 {% endfilter -%}{{ "\n" -}}

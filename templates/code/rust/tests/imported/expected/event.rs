@@ -29,9 +29,10 @@ pub fn r#emit_edge_upstream_failed<L: ::opentelemetry::logs::Logger>(context: &:
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.event_enabled(severity, EdgeUpstreamFailed::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(EdgeUpstreamFailed::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(EdgeUpstreamFailed::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -47,5 +48,5 @@ pub fn r#emit_edge_upstream_failed<L: ::opentelemetry::logs::Logger>(context: &:
             EdgeUpstreamFailedOption::Severity(_) | EdgeUpstreamFailedOption::Timestamp(_) => continue,
         }
     }
-    logger.inner().emit(record);
+    logger.emit(record);
 }

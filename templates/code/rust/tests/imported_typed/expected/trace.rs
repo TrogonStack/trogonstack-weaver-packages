@@ -135,6 +135,7 @@ impl From<MyappTaskDispatchAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Dispatch of a task.
+#[repr(transparent)]
 pub struct MyappTaskDispatch<S> {
     span: S,
 }

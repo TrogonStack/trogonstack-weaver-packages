@@ -25,9 +25,10 @@ pub fn r#emit_probe_tick<L: ::opentelemetry::logs::Logger>(context: &::opentelem
             ProbeTickOption::Timestamp(value) => timestamp = Some(value),
         }
     }
-    if !logger.event_enabled(severity, ProbeTick::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(ProbeTick::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(ProbeTick::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -35,5 +36,5 @@ pub fn r#emit_probe_tick<L: ::opentelemetry::logs::Logger>(context: &::opentelem
     let span = context.span();
     let span_context = span.span_context();
     if span_context.is_valid() { record.set_trace_context(span_context.trace_id(), span_context.span_id(), Some(span_context.trace_flags())); }
-    logger.inner().emit(record);
+    logger.emit(record);
 }

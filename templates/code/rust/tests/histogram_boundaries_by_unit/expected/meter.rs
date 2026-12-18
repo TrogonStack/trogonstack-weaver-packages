@@ -1,5 +1,6 @@
 use super::options::InstrumentationOptions;
 
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub struct Meter(opentelemetry::metrics::Meter);
 

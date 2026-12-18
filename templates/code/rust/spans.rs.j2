@@ -196,6 +196,7 @@ pub enum {{ name }}Name {
 {% endfor %}
 }
 {% elif not def.name_derived %}
+#[repr(transparent)]
 #[derive(Clone, Debug, Default)]
 pub struct {{ name }}Name(::std::borrow::Cow<'static, str>);
 
@@ -212,6 +213,7 @@ impl From<::std::borrow::Cow<'static, str>> for {{ name }}Name {
 }
 {% endif %}
 {{ (h.docs(def) ~ "\n" ~ h.deprecated(def)) | trim }}
+#[repr(transparent)]
 pub struct {{ span }}<S> {
     span: S,
 }

@@ -10,16 +10,21 @@ use opentelemetry::{
         noop::NoopTracerProvider, SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId,
         TraceState,
     },
-    Context, Key,
+    Context, InstrumentationScope, Key,
 };
 use opentelemetry_sdk::{
-    logs::{InMemoryLogExporter, SdkLoggerProvider},
+    error::OTelSdkResult,
+    logs::{
+        InMemoryLogExporter, LogProcessor, SdkLogRecord, SdkLoggerProvider, SimpleLogProcessor,
+    },
     metrics::{
         data::{AggregatedMetrics, MetricData},
         InMemoryMetricExporter, SdkMeterProvider,
     },
     trace::{InMemorySpanExporter, SdkTracerProvider},
+    Resource,
 };
+use std::time::Duration;
 
 async fn issue_invoice<T, L>(
     parent: &Context,
@@ -79,8 +84,42 @@ async fn explicit_noop_providers_preserve_remote_context_without_recording() {
     assert!(!recording);
 }
 
+#[derive(Debug)]
+struct MinimumSeverity<P> {
+    minimum: Severity,
+    inner: P,
+}
+
+impl<P: LogProcessor> LogProcessor for MinimumSeverity<P> {
+    fn event_enabled(&self, level: Severity, target: &str, name: Option<&str>) -> bool {
+        level >= self.minimum && self.inner.event_enabled(level, target, name)
+    }
+
+    fn emit(&self, record: &mut SdkLogRecord, scope: &InstrumentationScope) {
+        // Another processor can enable the event for the whole provider.
+        if record
+            .severity_number()
+            .is_some_and(|level| level >= self.minimum)
+        {
+            self.inner.emit(record, scope);
+        }
+    }
+
+    fn force_flush(&self) -> OTelSdkResult {
+        self.inner.force_flush()
+    }
+
+    fn shutdown_with_timeout(&self, timeout: Duration) -> OTelSdkResult {
+        self.inner.shutdown_with_timeout(timeout)
+    }
+
+    fn set_resource(&mut self, resource: &Resource) {
+        self.inner.set_resource(resource);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn configured_severity_controls_registered_diagnostics() {
+async fn application_processor_controls_registered_diagnostics() {
     let issued = ("acme.billing.invoice.issued", Severity::Info);
     let delayed = ("acme.billing.invoice.delivery_delayed", Severity::Debug);
     assert_invoice_logs(Severity::Info, &[issued]).await;
@@ -95,13 +134,16 @@ async fn assert_invoice_logs(minimum: Severity, expected: &[(&str, Severity)]) {
         .with_simple_exporter(spans.clone())
         .build();
     let records = SdkLoggerProvider::builder()
-        .with_simple_exporter(logs.clone())
+        .with_log_processor(MinimumSeverity {
+            minimum,
+            inner: SimpleLogProcessor::new(logs.clone()),
+        })
         .build();
     let measurements = SdkMeterProvider::builder()
         .with_periodic_exporter(metrics.clone())
         .build();
     let tracer = Tracer::new(&traces, Default::default());
-    let logger = Logger::new(&records, Default::default()).with_minimum_severity(minimum);
+    let logger = Logger::new(&records, Default::default());
     let meter = Meter::new(&measurements, Default::default());
     let amount = BillingInvoiceAmount::new(&meter);
     let parent = Context::new();

@@ -39,9 +39,10 @@ pub fn r#emit_myapp_task_finished<L: ::opentelemetry::logs::Logger>(context: &::
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.event_enabled(severity, MyappTaskFinished::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(MyappTaskFinished::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(MyappTaskFinished::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -61,7 +62,7 @@ pub fn r#emit_myapp_task_finished<L: ::opentelemetry::logs::Logger>(context: &::
             MyappTaskFinishedOption::Severity(_) | MyappTaskFinishedOption::Timestamp(_) => continue,
         }
     }
-    logger.inner().emit(record);
+    logger.emit(record);
 }
 /// A task is about to run again.
 /// Opt-in: record only when the user requests it.
@@ -90,9 +91,10 @@ pub fn r#emit_myapp_task_retried<L: ::opentelemetry::logs::Logger>(context: &::o
             MyappTaskRetriedOption::Timestamp(value) => timestamp = Some(value),
         }
     }
-    if !logger.event_enabled(severity, MyappTaskRetried::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(MyappTaskRetried::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(MyappTaskRetried::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -101,7 +103,7 @@ pub fn r#emit_myapp_task_retried<L: ::opentelemetry::logs::Logger>(context: &::o
     let span_context = span.span_context();
     if span_context.is_valid() { record.set_trace_context(span_context.trace_id(), span_context.span_id(), Some(span_context.trace_flags())); }
     record.add_attribute(super::attribute::MyappTaskAttempt::KEY, r#myapp_task_attempt);
-    logger.inner().emit(record);
+    logger.emit(record);
 }
 /// A worker host started taking tasks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -126,9 +128,10 @@ pub fn r#emit_worker_host_started<L: ::opentelemetry::logs::Logger>(context: &::
             WorkerHostStartedOption::Timestamp(value) => timestamp = Some(value),
         }
     }
-    if !logger.event_enabled(severity, WorkerHostStarted::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(WorkerHostStarted::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(WorkerHostStarted::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -136,7 +139,7 @@ pub fn r#emit_worker_host_started<L: ::opentelemetry::logs::Logger>(context: &::
     let span = context.span();
     let span_context = span.span_context();
     if span_context.is_valid() { record.set_trace_context(span_context.trace_id(), span_context.span_id(), Some(span_context.trace_flags())); }
-    logger.inner().emit(record);
+    logger.emit(record);
 }
 /// A task reached a final state on a worker.
 ///
@@ -173,9 +176,10 @@ pub fn r#emit_worker_task_finished<L: ::opentelemetry::logs::Logger>(context: &:
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.event_enabled(severity, WorkerTaskFinished::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(WorkerTaskFinished::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(WorkerTaskFinished::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -195,5 +199,5 @@ pub fn r#emit_worker_task_finished<L: ::opentelemetry::logs::Logger>(context: &:
             WorkerTaskFinishedOption::Severity(_) | WorkerTaskFinishedOption::Timestamp(_) => continue,
         }
     }
-    logger.inner().emit(record);
+    logger.emit(record);
 }

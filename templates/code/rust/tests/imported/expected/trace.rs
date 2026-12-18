@@ -100,6 +100,7 @@ mod span_name {
 }
 
 /// A request named from attempted methods.
+#[repr(transparent)]
 pub struct EdgeUpstreamMethods<S> {
     span: S,
 }
@@ -182,6 +183,7 @@ impl From<EdgeUpstreamRequestAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// A request to an upstream server.
+#[repr(transparent)]
 pub struct EdgeUpstreamRequest<S> {
     span: S,
 }

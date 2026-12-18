@@ -28,9 +28,10 @@ pub fn r#emit_exception<L: ::opentelemetry::logs::Logger>(context: &::openteleme
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.event_enabled(severity, Exception::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(Exception::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(Exception::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -45,5 +46,5 @@ pub fn r#emit_exception<L: ::opentelemetry::logs::Logger>(context: &::openteleme
             ExceptionOption::Severity(_) | ExceptionOption::Timestamp(_) => continue,
         }
     }
-    logger.inner().emit(record);
+    logger.emit(record);
 }

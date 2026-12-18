@@ -100,6 +100,7 @@ mod span_name {
 }
 
 /// An invoice is being issued.
+#[repr(transparent)]
 pub struct BillingInvoiceIssue<S> {
     span: S,
 }

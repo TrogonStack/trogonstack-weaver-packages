@@ -29,6 +29,7 @@ impl From<{{ name }}Attr> for ::opentelemetry::KeyValue {
 }
 {% endif %}
 {{ (h.docs(def) ~ "\n" ~ h.deprecated(def)) | trim }}
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct {{ name }} {
     instrument: ::opentelemetry::metrics::{{ suffix }}<{{ value_type }}>,
@@ -62,6 +63,7 @@ impl {{ name }} {
 }
 {% if def.instrument != 'histogram' %}
 {% set observable = name ~ 'Observable' %}
+#[repr(transparent)]
 pub struct {{ name }}Observer<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<{{ value_type }}>,
 }
@@ -81,6 +83,7 @@ impl {{ name }}Observer<'_> {
     }
 }
 {{ h.deprecated(def) }}
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct {{ observable }} {
     _instrument: ::opentelemetry::metrics::Observable{{ suffix }}<{{ value_type }}>,

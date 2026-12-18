@@ -108,6 +108,7 @@ impl From<AuthMethod> for ::opentelemetry::logs::AnyValue {
 
 /// Identifier of the authenticated user.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct AuthUserId(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -175,6 +176,7 @@ impl From<AuthUserId> for ::opentelemetry::logs::AnyValue {
 ///
 /// The scheduler sets it on every task it passes along to `myapp.task.state`. Workers never set it themselves.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappTaskAssignedBy(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -240,6 +242,7 @@ impl From<MyappTaskAssignedBy> for ::opentelemetry::logs::AnyValue {
 
 /// Whether the task was cancelled.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(transparent)]
 pub struct MyappTaskCancelled(bool);
 
 #[allow(deprecated)]
@@ -333,6 +336,7 @@ impl From<MyappTaskEscaped> for ::opentelemetry::logs::AnyValue {
 
 /// Feature flags evaluated for the task.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappTaskFlags(Vec<bool>);
 
 #[allow(deprecated)]
@@ -390,6 +394,7 @@ impl From<MyappTaskFlags> for ::opentelemetry::logs::AnyValue {
 ///
 /// The identifier is assigned by the scheduler and stays stable across retries.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappTaskId(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -516,6 +521,7 @@ impl From<MyappTaskLane> for ::opentelemetry::logs::AnyValue {
 /// Owner of the task.
 #[deprecated(note = "Replaced by `auth.user.id`.")]
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappTaskOwner(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -631,6 +637,7 @@ impl From<MyappTaskPreemptible> for ::opentelemetry::logs::AnyValue {
 
 /// Fraction of the task that has completed, between 0 and 1.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(transparent)]
 pub struct MyappTaskProgress(f64);
 
 #[allow(deprecated)]
@@ -672,6 +679,7 @@ impl From<MyappTaskProgress> for ::opentelemetry::logs::AnyValue {
 
 /// Number of times the task was retried.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(transparent)]
 pub struct MyappTaskRetries(i64);
 
 #[allow(deprecated)]
@@ -763,6 +771,7 @@ impl From<MyappTaskSampleRate> for ::opentelemetry::logs::AnyValue {
 
 /// Shards the task touched.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappTaskShardIds(Vec<i64>);
 
 #[allow(deprecated)]
@@ -883,6 +892,7 @@ impl From<MyappTaskState> for ::opentelemetry::logs::AnyValue {
 
 /// Tags attached to the task.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappTaskTags(Vec<::opentelemetry::StringValue>);
 
 #[allow(deprecated)]
@@ -945,6 +955,7 @@ impl From<MyappTaskTags> for ::opentelemetry::logs::AnyValue {
 
 /// Scheduling weights applied to the task.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappTaskWeights(Vec<f64>);
 
 #[allow(deprecated)]

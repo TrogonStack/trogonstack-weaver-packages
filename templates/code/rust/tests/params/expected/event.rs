@@ -27,9 +27,10 @@ pub fn r#emit_billing_invoice_delivery_delayed<L: ::opentelemetry::logs::Logger>
             BillingInvoiceDeliveryDelayedOption::Timestamp(value) => timestamp = Some(value),
         }
     }
-    if !logger.event_enabled(severity, BillingInvoiceDeliveryDelayed::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(BillingInvoiceDeliveryDelayed::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(BillingInvoiceDeliveryDelayed::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -38,7 +39,7 @@ pub fn r#emit_billing_invoice_delivery_delayed<L: ::opentelemetry::logs::Logger>
     let span_context = span.span_context();
     if span_context.is_valid() { record.set_trace_context(span_context.trace_id(), span_context.span_id(), Some(span_context.trace_flags())); }
     record.add_attribute(super::attribute::BillingInvoiceId::KEY, r#billing_invoice_id);
-    logger.inner().emit(record);
+    logger.emit(record);
 }
 /// An invoice was issued.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -63,9 +64,10 @@ pub fn r#emit_billing_invoice_issued<L: ::opentelemetry::logs::Logger>(context: 
             BillingInvoiceIssuedOption::Timestamp(value) => timestamp = Some(value),
         }
     }
-    if !logger.event_enabled(severity, BillingInvoiceIssued::NAME) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(BillingInvoiceIssued::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(BillingInvoiceIssued::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -74,5 +76,5 @@ pub fn r#emit_billing_invoice_issued<L: ::opentelemetry::logs::Logger>(context: 
     let span_context = span.span_context();
     if span_context.is_valid() { record.set_trace_context(span_context.trace_id(), span_context.span_id(), Some(span_context.trace_flags())); }
     record.add_attribute(super::attribute::BillingInvoiceId::KEY, r#billing_invoice_id);
-    logger.inner().emit(record);
+    logger.emit(record);
 }

@@ -14,6 +14,7 @@ impl From<BillingInvoiceAmountAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Amount of each issued invoice.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct BillingInvoiceAmount {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
