@@ -10,7 +10,3 @@ impl Meter {
     }
     pub(super) fn inner(&self) -> &opentelemetry::metrics::Meter { &self.0 }
 }
-
-impl Default for Meter {
-    fn default() -> Self { Self::new(&opentelemetry::metrics::noop::NoopMeterProvider::new(), InstrumentationOptions::default()) }
-}

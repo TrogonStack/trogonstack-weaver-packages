@@ -1,15 +1,15 @@
 use generated_semconv::{
     attribute, options::InstrumentationOptions, scope::Scope, trace, tracer, SCHEMA_URL,
 };
-use opentelemetry::{Context, InstrumentationScope, KeyValue};
+use opentelemetry::{trace::noop::NoopTracerProvider, Context, InstrumentationScope, KeyValue};
 use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
 use std::fmt::Debug;
 
 fn require_clone_and_debug<T: Clone + Debug>(_: &T) {}
 
 #[test]
-fn default_tracer_supports_clone_and_debug() {
-    let tracer = tracer::Tracer::default();
+fn explicit_noop_tracer_supports_clone_and_debug() {
+    let tracer = tracer::Tracer::new(&NoopTracerProvider::new(), Default::default());
     require_clone_and_debug(&tracer);
     require_clone_and_debug(&tracer.clone());
 }

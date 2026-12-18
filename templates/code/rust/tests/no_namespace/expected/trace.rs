@@ -1,5 +1,5 @@
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
 
 pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
@@ -85,7 +85,7 @@ impl From<::std::borrow::Cow<'static, str>> for HeartbeatName {
     fn from(value: ::std::borrow::Cow<'static, str>) -> Self { Self(value) }
 }
 /// A periodic liveness signal.
-pub struct Heartbeat<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct Heartbeat<S> {
     span: S,
 }
 
@@ -127,14 +127,8 @@ impl<S: ::opentelemetry::trace::Span> Heartbeat<S> {
     }
 }
 
-impl Heartbeat {
+impl Heartbeat<()> {
     pub const NAME: &'static str = "heartbeat";
-}
-
-impl Default for Heartbeat {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 pub fn r#start_heartbeat<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: HeartbeatName, r#heartbeat_sequence: super::attribute::HeartbeatSequence, options: impl IntoIterator<Item = HeartbeatStartAttr>) -> Heartbeat<T::Span> {

@@ -20,10 +20,6 @@ impl CapsHttp2STATUSCount {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for CapsHttp2STATUSCount {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 pub struct CapsHttp2STATUSCountObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -51,8 +47,4 @@ impl CapsHttp2STATUSCountObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for CapsHttp2STATUSCountObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }

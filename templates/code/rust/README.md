@@ -5,8 +5,8 @@ and entity values from a semantic convention registry using OpenTelemetry Rust.
 
 Stability: Development. Generated code targets the `opentelemetry` 0.33.0
 API. Generated spans use async closures, available since Rust 1.85.
-The application supplies the SDK. Libraries can use the generated types
-with no-op providers or with handles injected by the application.
+The application configures the providers and passes generated handles to
+libraries. The generated code uses the OpenTelemetry API and requires no SDK.
 
 ## Generate and use a module
 
@@ -53,9 +53,9 @@ and the `myapp.task.run` span starter becomes `trace::start_myapp_task_run`.
 | `attribute` | Attribute newtypes and enum variants, `KEY` and conversions into `KeyValue` or log `AnyValue`. |
 | `options`   | Typed instrumentation options containing scope configuration.                                  |
 | `scope`     | Scope attributes configuration; package identity is fixed.                                     |
-| `meter`     | Schema-aware `Meter`, with `new` and a no-op `Default`.                                        |
-| `tracer`    | Schema-aware `Tracer`, with `new` and a no-op `Default`.                                       |
-| `logger`    | Schema-aware generic `Logger`, with `new` and a no-op `Default`.                               |
+| `meter`     | Schema-aware `Meter` built from a meter provider.                                              |
+| `tracer`    | Schema-aware `Tracer<T>` built from a tracer provider.                                         |
+| `logger`    | Schema-aware `Logger<L>` built from a logger provider, with a configurable minimum severity.   |
 | `metric`    | Synchronous instruments and observable counters, up-down counters, and gauges.                 |
 | `trace`     | Span starters, typed names, start attributes, and attributes allowed after starting.           |
 | `event`     | Typed log event emitters and options for attributes, severity, and timestamp.                  |
@@ -81,17 +81,33 @@ generated instruments, span starters, and emitters. They do not expose the
 underlying OpenTelemetry handle, so callers cannot record untyped attributes
 through them.
 
-The generated code never reads the OpenTelemetry globals. Build each provider
-once in `main` and pass it, or the handles built from it, to whatever records
-telemetry, so a test can hand in its own provider and run in parallel with
-others. The constructors accept unsized providers, so a component can depend on
-`&dyn MeterProvider` rather than on the SDK type:
+### Supply the instruments at startup
+
+Build each provider once in the application and pass the generated handles
+or instruments into library constructors. The generated code never reads
+OpenTelemetry globals. The constructors accept unsized providers, including
+`&dyn MeterProvider`.
+
+**Migration.** Replace `Logger::default()`, `Tracer::default()` and
+`Meter::default()` with `new(&provider, options)` in application setup.
+Use `Logger<L>` and `Tracer<T>` in type signatures with the corresponding
+OpenTelemetry API trait bounds. Start spans through their typed starters.
+Build metrics with `new(&meter)` and observables with `new(&meter, callback)`.
+None of these types implements `Default`.
+
+To disable logging in a test, explicitly choose the API's no-op provider
+and pass the resulting handle to the same [worker constructor](#events).
 
 ```rust
-fn task_metrics(provider: &dyn opentelemetry::metrics::MeterProvider) -> semconv::meter::Meter {
-    semconv::meter::Meter::new(provider, semconv::options::InstrumentationOptions::default())
-}
+use semconv::{logger::Logger, options::InstrumentationOptions};
+
+let provider = opentelemetry::logs::NoopLoggerProvider::new();
+let logger = Logger::new(&provider, InstrumentationOptions::default());
+let worker = Worker::new(logger);
 ```
+
+The [invoice operation](tests/params/tests/operation.rs) shows explicit
+providers for all signals, including the no-op case.
 
 The instrumentation identity is fixed during generation. Set
 `instrumentation_name` and `instrumentation_version` in the Weaver params to
@@ -270,7 +286,9 @@ enum is accepted by `set_attributes`. The wrapper exposes `end`,
 attributes. A span with no late attributes takes none. `update_name` is emitted
 for spans with a typed `Name` and is absent when the name is derived from
 templates. The generated tracer and span wrappers retain the provider's
-concrete types. Their default type is the no-op API type.
+concrete types. In type signatures, supply the span type parameter, for
+example `trace::MyappTaskRun<T::Span>` for a tracer `T`. Reading
+`trace::MyappTaskRun::NAME` requires no tracer.
 
 A span named from templates collects its start attributes into a `Vec`, which
 the span builder takes without copying, and reads the template values from it.
@@ -340,22 +358,44 @@ and timestamp. Event severity defaults to Info. The emitter sets the observed
 timestamp and copies a valid trace context from the supplied `Context`.
 
 Define diagnostics as registry events, including those used only during an
-investigation. Set the minimum severity when constructing the logger. The
-[invoice operation](tests/params/tests/operation.rs) runs the same calls
-with different thresholds.
+investigation. The application sets the minimum severity from configuration
+when constructing the logger. The library reports each occurrence at its
+own severity using that injected logger. The [invoice operation](tests/params/tests/operation.rs)
+runs the same calls with different thresholds.
+
+```rust
+use semconv::{logger::Logger, options::InstrumentationOptions};
+
+let logger = Logger::new(&provider, InstrumentationOptions::default())
+    .with_minimum_severity(config.minimum_severity);
+let worker = Worker::new(logger);
+```
+
+Inside the worker, the generated emitter checks the threshold before
+creating an OpenTelemetry record.
 
 ```rust
 use opentelemetry::{logs::Severity, Context};
 use semconv::{attribute::BillingInvoiceId, event, logger::Logger};
 
-let logger = Logger::new(&provider, Default::default())
-    .with_minimum_severity(Severity::Info);
-event::emit_billing_invoice_delivery_delayed(
-    &Context::current(),
-    &logger,
-    BillingInvoiceId::from("invoice-1"),
-    [event::BillingInvoiceDeliveryDelayedOption::Severity(Severity::Debug)],
-);
+pub struct Worker<L: opentelemetry::logs::Logger> {
+    logger: Logger<L>,
+}
+
+impl<L: opentelemetry::logs::Logger> Worker<L> {
+    pub fn new(logger: Logger<L>) -> Self {
+        Self { logger }
+    }
+
+    fn delivery_delayed(&self, invoice: BillingInvoiceId) {
+        event::emit_billing_invoice_delivery_delayed(
+            &Context::current(),
+            &self.logger,
+            invoice,
+            [event::BillingInvoiceDeliveryDelayedOption::Severity(Severity::Debug)],
+        );
+    }
+}
 ```
 
 At Info the logger skips this Debug event before consulting the provider.

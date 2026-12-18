@@ -60,10 +60,6 @@ impl {{ name }} {
         self.instrument.{{ method }}(value, &attributes);
     }
 }
-
-impl Default for {{ name }} {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 {% if def.instrument != 'histogram' %}
 {% set observable = name ~ 'Observable' %}
 pub struct {{ name }}Observer<'a> {
@@ -101,10 +97,6 @@ impl {{ observable }} {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for {{ observable }} {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }
 {% endif %}
 {% endfor %}

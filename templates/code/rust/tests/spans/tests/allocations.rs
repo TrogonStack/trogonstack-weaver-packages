@@ -47,7 +47,7 @@ fn fixed_scope_identity_has_no_generated_heap_allocations() {
 }
 #[test]
 fn derived_name_only_allocates_output_and_attribute_vector() {
-    let tracer = tracer::Tracer::default();
+    let tracer = tracer::Tracer::new(&NoopTracerProvider::new(), Default::default());
     let context = opentelemetry::Context::new();
     let host = attribute::WorkerHostName::from("worker-1");
     let port = attribute::WorkerHostPort::from(8080);
@@ -65,7 +65,7 @@ fn derived_name_only_allocates_output_and_attribute_vector() {
 
 #[test]
 fn literal_fallback_name_only_allocates_the_attribute_vector() {
-    let tracer = tracer::Tracer::default();
+    let tracer = tracer::Tracer::new(&NoopTracerProvider::new(), Default::default());
     let context = opentelemetry::Context::new();
     let host = attribute::WorkerHostName::from("");
     let port = attribute::WorkerHostPort::from(8080);
@@ -83,7 +83,7 @@ fn literal_fallback_name_only_allocates_the_attribute_vector() {
 
 #[test]
 fn extreme_float_names_do_not_reallocate_the_output() {
-    let tracer = tracer::Tracer::default();
+    let tracer = tracer::Tracer::new(&NoopTracerProvider::new(), Default::default());
     let context = opentelemetry::Context::new();
     for value in [f64::MAX, -f64::from_bits(1)] {
         let attribute = attribute::MyappNumberValue::from(value);
@@ -93,7 +93,7 @@ fn extreme_float_names_do_not_reallocate_the_output() {
 }
 #[test]
 fn long_owned_string_names_do_not_clone_or_reallocate() {
-    let tracer = tracer::Tracer::default();
+    let tracer = tracer::Tracer::new(&NoopTracerProvider::new(), Default::default());
     let context = opentelemetry::Context::new();
     let host = attribute::WorkerHostName::from("worker".repeat(1000));
     let port = attribute::WorkerHostPort::from(8080);
@@ -110,7 +110,7 @@ fn long_owned_string_names_do_not_clone_or_reallocate() {
 }
 #[test]
 fn array_names_only_allocate_output_and_builder_attributes() {
-    let tracer = tracer::Tracer::default();
+    let tracer = tracer::Tracer::new(&NoopTracerProvider::new(), Default::default());
     let context = opentelemetry::Context::new();
     let flags = attribute::MyappArrayFlags::from(vec![true, false]);
     let indices = attribute::MyappArrayIndices::from(vec![-1, 2]);
@@ -127,7 +127,7 @@ fn array_names_only_allocate_output_and_builder_attributes() {
 
 #[test]
 fn untemplated_names_move_or_borrow_without_heap_allocations() {
-    let tracer = tracer::Tracer::default();
+    let tracer = tracer::Tracer::new(&NoopTracerProvider::new(), Default::default());
     let context = opentelemetry::Context::new();
     for name in [
         trace::MyappNameStaticName::default(),

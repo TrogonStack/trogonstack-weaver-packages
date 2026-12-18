@@ -21,10 +21,6 @@ impl MyappTaskDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Time between a task being queued and started.
 #[derive(Clone)]
 pub struct MyappTaskLatency {
@@ -46,10 +42,6 @@ impl MyappTaskLatency {
         let attributes = [::opentelemetry::KeyValue::from(r#myapp_task_id)];
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for MyappTaskLatency {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }
 /// Time a retried task took from start to finish.
 #[derive(Clone)]
@@ -73,10 +65,6 @@ impl MyappTaskRetryDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskRetryDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Size of a task's payload.
 #[derive(Clone)]
 pub struct MyappTaskSize {
@@ -97,8 +85,4 @@ impl MyappTaskSize {
         let attributes = [::opentelemetry::KeyValue::from(r#myapp_task_id)];
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for MyappTaskSize {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }

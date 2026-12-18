@@ -1,15 +1,23 @@
 use generated_semconv::{
-    attribute::BillingInvoiceId, event, logger::Logger, metric::BillingInvoiceAmount, trace,
-    tracer::Tracer,
+    attribute::BillingInvoiceId, event, logger::Logger, meter::Meter, metric::BillingInvoiceAmount,
+    trace, tracer::Tracer,
 };
 use opentelemetry::{
     context::FutureExt,
-    logs::{AnyValue, Severity},
-    trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState},
+    logs::{AnyValue, NoopLoggerProvider, Severity},
+    metrics::noop::NoopMeterProvider,
+    trace::{
+        noop::NoopTracerProvider, SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId,
+        TraceState,
+    },
     Context, Key,
 };
 use opentelemetry_sdk::{
     logs::{InMemoryLogExporter, SdkLoggerProvider},
+    metrics::{
+        data::{AggregatedMetrics, MetricData},
+        InMemoryMetricExporter, SdkMeterProvider,
+    },
     trace::{InMemorySpanExporter, SdkTracerProvider},
 };
 
@@ -52,7 +60,7 @@ where
 }
 
 #[tokio::test]
-async fn default_handles_preserve_remote_context_without_recording() {
+async fn explicit_noop_providers_preserve_remote_context_without_recording() {
     let remote = SpanContext::new(
         TraceId::from(7),
         SpanId::from(9),
@@ -61,13 +69,11 @@ async fn default_handles_preserve_remote_context_without_recording() {
         TraceState::default(),
     );
     let parent = Context::new().with_remote_span_context(remote.clone());
-    let (invoice, context, recording) = issue_invoice(
-        &parent,
-        &Tracer::default(),
-        &Logger::default(),
-        BillingInvoiceAmount::default(),
-    )
-    .await;
+    let tracer = Tracer::new(&NoopTracerProvider::new(), Default::default());
+    let logger = Logger::new(&NoopLoggerProvider::new(), Default::default());
+    let meter = Meter::new(&NoopMeterProvider::new(), Default::default());
+    let amount = BillingInvoiceAmount::new(&meter);
+    let (invoice, context, recording) = issue_invoice(&parent, &tracer, &logger, amount).await;
     assert_eq!(invoice.as_ref(), "invoice-1");
     assert_eq!(context, remote);
     assert!(!recording);
@@ -84,22 +90,39 @@ async fn configured_severity_controls_registered_diagnostics() {
 async fn assert_invoice_logs(minimum: Severity, expected: &[(&str, Severity)]) {
     let spans = InMemorySpanExporter::default();
     let logs = InMemoryLogExporter::default();
+    let metrics = InMemoryMetricExporter::default();
     let traces = SdkTracerProvider::builder()
         .with_simple_exporter(spans.clone())
         .build();
     let records = SdkLoggerProvider::builder()
         .with_simple_exporter(logs.clone())
         .build();
+    let measurements = SdkMeterProvider::builder()
+        .with_periodic_exporter(metrics.clone())
+        .build();
     let tracer = Tracer::new(&traces, Default::default());
     let logger = Logger::new(&records, Default::default()).with_minimum_severity(minimum);
+    let meter = Meter::new(&measurements, Default::default());
+    let amount = BillingInvoiceAmount::new(&meter);
     let parent = Context::new();
-    let (invoice, context, recording) =
-        issue_invoice(&parent, &tracer, &logger, BillingInvoiceAmount::default()).await;
+    let (invoice, context, recording) = issue_invoice(&parent, &tracer, &logger, amount).await;
     assert_eq!(invoice.as_ref(), "invoice-1");
     assert!(recording);
 
     traces.force_flush().unwrap();
     records.force_flush().unwrap();
+    measurements.force_flush().unwrap();
+    let exported = metrics.get_finished_metrics().unwrap();
+    let scope = exported[0].scope_metrics().next().unwrap();
+    let metric = scope.metrics().next().unwrap();
+    assert_eq!(metric.name(), BillingInvoiceAmount::NAME);
+    let AggregatedMetrics::F64(MetricData::Histogram(histogram)) = metric.data() else {
+        panic!("invoice amount must be an f64 histogram");
+    };
+    let point = histogram.data_points().next().unwrap();
+    assert_eq!(point.count(), 1);
+    assert_eq!(point.sum(), 12.5);
+
     let exported = spans.get_finished_spans().unwrap();
     assert_eq!(exported.len(), 1);
     let span = &exported[0];

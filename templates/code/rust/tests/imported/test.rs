@@ -1,6 +1,9 @@
 use generated_semconv::options::InstrumentationOptions;
-use generated_semconv::{attribute, event, logger, metric, trace, tracer};
-use opentelemetry::{Array, KeyValue, StringValue, Value};
+use generated_semconv::{attribute, event, logger, meter, metric, trace, tracer};
+use opentelemetry::{
+    logs::NoopLoggerProvider, metrics::noop::NoopMeterProvider, trace::noop::NoopTracerProvider,
+    Array, KeyValue, StringValue, Value,
+};
 
 #[test]
 fn imported_native_strings_and_arrays_keep_their_sdk_storage() {
@@ -18,7 +21,8 @@ fn imported_native_strings_and_arrays_keep_their_sdk_storage() {
         methods.iter().map(StringValue::as_str).collect::<Vec<_>>(),
         ["GET", "POST"]
     );
-    metric::MyappTaskFailed::default().add(
+    let meter = meter::Meter::new(&NoopMeterProvider::new(), Default::default());
+    metric::MyappTaskFailed::new(&meter).add(
         1,
         StringValue::from("timeout"),
         attribute::MyappTaskId::from("task-1"),
@@ -29,7 +33,7 @@ fn imported_native_strings_and_arrays_keep_their_sdk_storage() {
     let context = opentelemetry::Context::new();
     event::emit_edge_upstream_failed(
         &context,
-        &logger::Logger::default(),
+        &logger::Logger::new(&NoopLoggerProvider::new(), Default::default()),
         StringValue::from("timeout"),
         [event::EdgeUpstreamFailedOption::ServerAddress(
             StringValue::from("example.com"),
@@ -37,7 +41,7 @@ fn imported_native_strings_and_arrays_keep_their_sdk_storage() {
     );
     let mut span = trace::start_edge_upstream_request(
         &context,
-        &tracer::Tracer::default(),
+        &tracer::Tracer::new(&NoopTracerProvider::new(), Default::default()),
         StringValue::from("example.com"),
         443,
         [],

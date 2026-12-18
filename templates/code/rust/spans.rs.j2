@@ -1,6 +1,6 @@
 {%- filter trim %}
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
 
 pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
@@ -212,7 +212,7 @@ impl From<::std::borrow::Cow<'static, str>> for {{ name }}Name {
 }
 {% endif %}
 {{ (h.docs(def) ~ "\n" ~ h.deprecated(def)) | trim }}
-pub struct {{ span }}<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct {{ span }}<S> {
     span: S,
 }
 
@@ -270,14 +270,8 @@ impl<S: ::opentelemetry::trace::Span> {{ span }}<S> {
 {% endif %}
 }
 
-impl {{ span }} {
+impl {{ span }}<()> {
     pub const NAME: &'static str = {{ h.literal(def.type) }};
-}
-
-impl Default for {{ span }} {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 {{ h.deprecated(def) }}
 {% if def.name_doc %}

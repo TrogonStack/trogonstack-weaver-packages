@@ -1,5 +1,5 @@
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
 
 pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
@@ -100,7 +100,7 @@ mod span_name {
 }
 
 /// An invoice is being issued.
-pub struct BillingInvoiceIssue<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct BillingInvoiceIssue<S> {
     span: S,
 }
 
@@ -135,14 +135,8 @@ impl<S: ::opentelemetry::trace::Span> BillingInvoiceIssue<S> {
     }
 }
 
-impl BillingInvoiceIssue {
+impl BillingInvoiceIssue<()> {
     pub const NAME: &'static str = "acme.billing.invoice.issue";
-}
-
-impl Default for BillingInvoiceIssue {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `invoice {acme.billing.invoice.id}`. Otherwise it is named `acme.billing.invoice.issue`.

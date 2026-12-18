@@ -1,5 +1,5 @@
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
 
 pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
@@ -135,7 +135,7 @@ impl From<MyappTaskDispatchAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Dispatch of a task.
-pub struct MyappTaskDispatch<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappTaskDispatch<S> {
     span: S,
 }
 
@@ -173,14 +173,8 @@ impl<S: ::opentelemetry::trace::Span> MyappTaskDispatch<S> {
     }
 }
 
-impl MyappTaskDispatch {
+impl MyappTaskDispatch<()> {
     pub const NAME: &'static str = "myapp.task.dispatch";
-}
-
-impl Default for MyappTaskDispatch {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set, not empty, and not `_OTHER`: `task {myapp.task.id} failed with {error.type}`. Otherwise it is named `myapp.task.dispatch`.

@@ -20,10 +20,6 @@ impl AuthAttempts {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for AuthAttempts {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 pub struct AuthAttemptsObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -52,10 +48,6 @@ impl AuthAttemptsObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for AuthAttemptsObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Number of tasks waiting in the queue.
 #[deprecated(note = "Replaced by `myapp.task.active`.")]
 #[derive(Clone)]
@@ -77,10 +69,6 @@ impl MyappQueueDepth {
         let attributes = [];
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for MyappQueueDepth {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }
 pub struct MyappQueueDepthObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<i64>,
@@ -110,10 +98,6 @@ impl MyappQueueDepthObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappQueueDepthObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Number of tasks currently running.
 #[derive(Clone)]
 pub struct MyappTaskActive {
@@ -134,10 +118,6 @@ impl MyappTaskActive {
         let attributes = [::opentelemetry::KeyValue::from(r#myapp_task_state)];
         self.instrument.add(value, &attributes);
     }
-}
-
-impl Default for MyappTaskActive {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }
 pub struct MyappTaskActiveObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<i64>,
@@ -166,10 +146,6 @@ impl MyappTaskActiveObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for MyappTaskActiveObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }
 #[derive(Clone, Debug)]
 pub enum MyappTaskDurationAttr {
@@ -213,10 +189,6 @@ impl MyappTaskDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Fractional active task adjustment.
 #[derive(Clone)]
 pub struct MyappTaskFloatActive {
@@ -237,10 +209,6 @@ impl MyappTaskFloatActive {
         let attributes = [];
         self.instrument.add(value, &attributes);
     }
-}
-
-impl Default for MyappTaskFloatActive {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }
 pub struct MyappTaskFloatActiveObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<f64>,
@@ -270,10 +238,6 @@ impl MyappTaskFloatActiveObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappTaskFloatActiveObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Fractional queue depth.
 #[derive(Clone)]
 pub struct MyappTaskFloatDepth {
@@ -294,10 +258,6 @@ impl MyappTaskFloatDepth {
         let attributes = [];
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for MyappTaskFloatDepth {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }
 pub struct MyappTaskFloatDepthObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<f64>,
@@ -327,10 +287,6 @@ impl MyappTaskFloatDepthObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappTaskFloatDepthObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Fractional tasks started.
 #[derive(Clone)]
 pub struct MyappTaskFloatStarted {
@@ -351,10 +307,6 @@ impl MyappTaskFloatStarted {
         let attributes = [];
         self.instrument.add(value, &attributes);
     }
-}
-
-impl Default for MyappTaskFloatStarted {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }
 pub struct MyappTaskFloatStartedObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<f64>,
@@ -384,10 +336,6 @@ impl MyappTaskFloatStartedObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappTaskFloatStartedObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Task payload size.
 #[derive(Clone)]
 pub struct MyappTaskPayload {
@@ -409,10 +357,6 @@ impl MyappTaskPayload {
         let attributes = [];
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for MyappTaskPayload {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }
 #[derive(Clone, Debug)]
 pub enum MyappTaskRetryDurationAttr {
@@ -453,10 +397,6 @@ impl MyappTaskRetryDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskRetryDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 #[derive(Clone, Debug)]
 pub enum MyappTaskStartedAttr {
     /// Recommended: When the scheduler assigned an id before the task started.
@@ -493,10 +433,6 @@ impl MyappTaskStarted {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for MyappTaskStarted {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 pub struct MyappTaskStartedObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -525,10 +461,6 @@ impl MyappTaskStartedObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for MyappTaskStartedObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }
 #[derive(Clone, Debug)]
 pub enum WorkerTaskDurationAttr {
@@ -571,8 +503,4 @@ impl WorkerTaskDuration {
         attributes.extend(options.into_iter().map(::opentelemetry::KeyValue::from));
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for WorkerTaskDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }

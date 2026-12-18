@@ -34,10 +34,6 @@ impl ProbeOptional {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for ProbeOptional {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 pub struct ProbeOptionalObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -68,10 +64,6 @@ impl ProbeOptionalObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for ProbeOptionalObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Measurements with a required numeric attribute.
 #[derive(Clone)]
 pub struct ProbeRequired {
@@ -92,10 +84,6 @@ impl ProbeRequired {
         let attributes = [::opentelemetry::KeyValue::from(r#probe_required)];
         self.instrument.add(value, &attributes);
     }
-}
-
-impl Default for ProbeRequired {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }
 pub struct ProbeRequiredObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
@@ -124,8 +112,4 @@ impl ProbeRequiredObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for ProbeRequiredObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }

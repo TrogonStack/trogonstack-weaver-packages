@@ -31,14 +31,13 @@ impl<'a> From<&'a Context> for SpanStart<'a> {
 }
 
 #[derive(Clone, Debug)]
-pub struct Tracer<T: opentelemetry::trace::Tracer = opentelemetry::trace::noop::NoopTracer>(T);
+pub struct Tracer<T: opentelemetry::trace::Tracer>(T);
 
 impl<T: opentelemetry::trace::Tracer> Tracer<T> {
     pub fn new<P: opentelemetry::trace::TracerProvider<Tracer = T> + ?Sized>(provider: &P, options: InstrumentationOptions) -> Self {
         let tracer = provider.tracer_with_scope(options.scope.into());
         Self(tracer)
     }
-    pub(super) fn inner(&self) -> &T { &self.0 }
 
     pub(super) fn start<'a>(
         &self,
@@ -57,8 +56,4 @@ impl<T: opentelemetry::trace::Tracer> Tracer<T> {
         }
         builder.start_with_context(&self.0, start.parent)
     }
-}
-
-impl Default for Tracer {
-    fn default() -> Self { Self::new(&opentelemetry::trace::noop::NoopTracerProvider::new(), InstrumentationOptions::default()) }
 }

@@ -1,5 +1,5 @@
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
 
 pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
@@ -100,7 +100,7 @@ mod span_name {
 }
 
 /// A request named from attempted methods.
-pub struct EdgeUpstreamMethods<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct EdgeUpstreamMethods<S> {
     span: S,
 }
 
@@ -135,14 +135,8 @@ impl<S: ::opentelemetry::trace::Span> EdgeUpstreamMethods<S> {
     }
 }
 
-impl EdgeUpstreamMethods {
+impl EdgeUpstreamMethods<()> {
     pub const NAME: &'static str = "edge.upstream.methods";
-}
-
-impl Default for EdgeUpstreamMethods {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `{http.request.method_list}`. Otherwise it is named `edge.upstream.methods`.
@@ -188,7 +182,7 @@ impl From<EdgeUpstreamRequestAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// A request to an upstream server.
-pub struct EdgeUpstreamRequest<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct EdgeUpstreamRequest<S> {
     span: S,
 }
 
@@ -226,14 +220,8 @@ impl<S: ::opentelemetry::trace::Span> EdgeUpstreamRequest<S> {
     }
 }
 
-impl EdgeUpstreamRequest {
+impl EdgeUpstreamRequest<()> {
     pub const NAME: &'static str = "edge.upstream.request";
-}
-
-impl Default for EdgeUpstreamRequest {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `{server.address}:{server.port}`. Otherwise it is named `edge.upstream.request`.

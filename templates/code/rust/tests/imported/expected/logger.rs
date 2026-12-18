@@ -2,7 +2,7 @@ use super::options::InstrumentationOptions;
 use ::opentelemetry::logs::Severity;
 
 #[derive(Clone, Debug)]
-pub struct Logger<L: opentelemetry::logs::Logger = <opentelemetry::logs::NoopLoggerProvider as opentelemetry::logs::LoggerProvider>::Logger> {
+pub struct Logger<L: opentelemetry::logs::Logger> {
     inner: L,
     minimum_severity: Severity,
 }
@@ -27,8 +27,4 @@ impl<L: opentelemetry::logs::Logger> Logger<L> {
     }
 
     pub(super) fn inner(&self) -> &L { &self.inner }
-}
-
-impl Default for Logger {
-    fn default() -> Self { Self::new(&opentelemetry::logs::NoopLoggerProvider::new(), InstrumentationOptions::default()) }
 }

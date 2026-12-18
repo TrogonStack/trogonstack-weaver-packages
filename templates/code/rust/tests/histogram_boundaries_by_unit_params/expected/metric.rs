@@ -20,10 +20,6 @@ impl MyappTaskDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Time a task waited in the queue, in minutes.
 #[derive(Clone)]
 pub struct MyappTaskQueueWait {
@@ -45,8 +41,4 @@ impl MyappTaskQueueWait {
         let attributes = [::opentelemetry::KeyValue::from(r#myapp_task_id)];
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for MyappTaskQueueWait {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }

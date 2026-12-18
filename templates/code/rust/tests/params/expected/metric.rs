@@ -36,7 +36,3 @@ impl BillingInvoiceAmount {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for BillingInvoiceAmount {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}

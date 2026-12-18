@@ -35,10 +35,6 @@ impl EdgeUpstreamDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for EdgeUpstreamDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 #[derive(Clone, Debug)]
 pub enum MyappTaskFailedAttr {
     HttpRequestMethodList(Vec<::opentelemetry::StringValue>),
@@ -74,10 +70,6 @@ impl MyappTaskFailed {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for MyappTaskFailed {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 pub struct MyappTaskFailedObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -107,8 +99,4 @@ impl MyappTaskFailedObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for MyappTaskFailedObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }

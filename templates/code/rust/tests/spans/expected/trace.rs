@@ -1,5 +1,5 @@
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
 
 pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
@@ -105,7 +105,7 @@ mod span_name {
 }
 
 /// Synthetic escaped name.
-pub struct MyappNameApostrophe<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappNameApostrophe<S> {
     span: S,
 }
 
@@ -140,14 +140,8 @@ impl<S: ::opentelemetry::trace::Span> MyappNameApostrophe<S> {
     }
 }
 
-impl MyappNameApostrophe {
+impl MyappNameApostrophe<()> {
     pub const NAME: &'static str = "myapp.name.apostrophe";
-}
-
-impl Default for MyappNameApostrophe {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `'{worker.host.port}`. Otherwise it is named `myapp.name.apostrophe`.
@@ -160,7 +154,7 @@ pub fn r#start_myapp_name_apostrophe<'a, T: ::opentelemetry::trace::Tracer>(cont
     MyappNameApostrophe { span }
 }
 /// A span named from array values.
-pub struct MyappNameArrays<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappNameArrays<S> {
     span: S,
 }
 
@@ -195,14 +189,8 @@ impl<S: ::opentelemetry::trace::Span> MyappNameArrays<S> {
     }
 }
 
-impl MyappNameArrays {
+impl MyappNameArrays<()> {
     pub const NAME: &'static str = "myapp.name.arrays";
-}
-
-impl Default for MyappNameArrays {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}`. Otherwise it is named `myapp.name.arrays`.
@@ -215,7 +203,7 @@ pub fn r#start_myapp_name_arrays<'a, T: ::opentelemetry::trace::Tracer>(context:
     MyappNameArrays { span }
 }
 /// Synthetic escaped name.
-pub struct MyappNameBackslash<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappNameBackslash<S> {
     span: S,
 }
 
@@ -250,14 +238,8 @@ impl<S: ::opentelemetry::trace::Span> MyappNameBackslash<S> {
     }
 }
 
-impl MyappNameBackslash {
+impl MyappNameBackslash<()> {
     pub const NAME: &'static str = "myapp.name.backslash";
-}
-
-impl Default for MyappNameBackslash {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `\{worker.host.port}`. Otherwise it is named `myapp.name.backslash`.
@@ -270,7 +252,7 @@ pub fn r#start_myapp_name_backslash<'a, T: ::opentelemetry::trace::Tracer>(conte
     MyappNameBackslash { span }
 }
 /// Synthetic escaped name.
-pub struct MyappNameControl<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappNameControl<S> {
     span: S,
 }
 
@@ -305,14 +287,8 @@ impl<S: ::opentelemetry::trace::Span> MyappNameControl<S> {
     }
 }
 
-impl MyappNameControl {
+impl MyappNameControl<()> {
     pub const NAME: &'static str = "myapp.name.control";
-}
-
-impl Default for MyappNameControl {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `\b{worker.host.port}`. Otherwise it is named `myapp.name.control`.
@@ -325,7 +301,7 @@ pub fn r#start_myapp_name_control<'a, T: ::opentelemetry::trace::Tracer>(context
     MyappNameControl { span }
 }
 /// A span named from a floating point value.
-pub struct MyappNameFloat<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappNameFloat<S> {
     span: S,
 }
 
@@ -360,14 +336,8 @@ impl<S: ::opentelemetry::trace::Span> MyappNameFloat<S> {
     }
 }
 
-impl MyappNameFloat {
+impl MyappNameFloat<()> {
     pub const NAME: &'static str = "myapp.name.float";
-}
-
-impl Default for MyappNameFloat {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `{myapp.number.value}`. Otherwise it is named `myapp.name.float`.
@@ -394,7 +364,7 @@ impl From<::std::borrow::Cow<'static, str>> for MyappNameStaticName {
     fn from(value: ::std::borrow::Cow<'static, str>) -> Self { Self(value) }
 }
 /// A span with an unconstrained caller supplied name.
-pub struct MyappNameStatic<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappNameStatic<S> {
     span: S,
 }
 
@@ -433,14 +403,8 @@ impl<S: ::opentelemetry::trace::Span> MyappNameStatic<S> {
     }
 }
 
-impl MyappNameStatic {
+impl MyappNameStatic<()> {
     pub const NAME: &'static str = "myapp.name.static";
-}
-
-impl Default for MyappNameStatic {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 pub fn r#start_myapp_name_static<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappNameStaticName) -> MyappNameStatic<T::Span> {
@@ -450,7 +414,7 @@ pub fn r#start_myapp_name_static<'a, T: ::opentelemetry::trace::Tracer>(context:
     MyappNameStatic { span }
 }
 /// Synthetic escaped name.
-pub struct MyappNameUnicode<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappNameUnicode<S> {
     span: S,
 }
 
@@ -485,14 +449,8 @@ impl<S: ::opentelemetry::trace::Span> MyappNameUnicode<S> {
     }
 }
 
-impl MyappNameUnicode {
+impl MyappNameUnicode<()> {
     pub const NAME: &'static str = "myapp.name.unicode";
-}
-
-impl Default for MyappNameUnicode {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the first of these templates whose attributes are all set and not empty: `é{worker.host.port}`. Otherwise it is named `myapp.name.unicode`.
@@ -521,7 +479,7 @@ impl From<::std::borrow::Cow<'static, str>> for MyappQueueDrainName {
 /// Removing every task from a queue.
 /// Opt-in: record only when the user requests it.
 #[deprecated(note = "Drain queues by dispatching their tasks instead.")]
-pub struct MyappQueueDrain<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappQueueDrain<S> {
     span: S,
 }
 
@@ -560,14 +518,8 @@ impl<S: ::opentelemetry::trace::Span> MyappQueueDrain<S> {
     }
 }
 
-impl MyappQueueDrain {
+impl MyappQueueDrain<()> {
     pub const NAME: &'static str = "myapp.queue.drain";
-}
-
-impl Default for MyappQueueDrain {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 #[deprecated(note = "Drain queues by dispatching their tasks instead.")]
 pub fn r#start_myapp_queue_drain<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappQueueDrainName) -> MyappQueueDrain<T::Span> {
@@ -625,7 +577,7 @@ pub enum MyappTaskDispatchName {
 /// The scheduler handing a task to a worker.
 ///
 /// Ends when the worker accepts the task.
-pub struct MyappTaskDispatch<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappTaskDispatch<S> {
     span: S,
 }
 
@@ -663,14 +615,8 @@ impl<S: ::opentelemetry::trace::Span> MyappTaskDispatch<S> {
     }
 }
 
-impl MyappTaskDispatch {
+impl MyappTaskDispatch<()> {
     pub const NAME: &'static str = "myapp.task.dispatch";
-}
-
-impl Default for MyappTaskDispatch {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the template that `name` chooses. If a value of that template is empty, the span is named from the first other template whose attributes are all set and not empty, in this order: `dispatch {worker.host.name}:{worker.host.port}`. Otherwise it is named `dispatch`.
@@ -742,7 +688,7 @@ pub enum MyappTaskRetryName {
     Fallback,
 }
 /// A retry of a task.
-pub struct MyappTaskRetry<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappTaskRetry<S> {
     span: S,
 }
 
@@ -780,14 +726,8 @@ impl<S: ::opentelemetry::trace::Span> MyappTaskRetry<S> {
     }
 }
 
-impl MyappTaskRetry {
+impl MyappTaskRetry<()> {
     pub const NAME: &'static str = "myapp.task.retry";
-}
-
-impl Default for MyappTaskRetry {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the template that `name` chooses. If a value of that template is empty or `_OTHER`, the span is named from the first other template whose attributes are all set, not empty, and not `_OTHER`, in this order: `retry {worker.host.name}:{worker.host.port}`, `retry {myapp.task.state}`. Otherwise it is named `retry`.
@@ -863,7 +803,7 @@ pub enum MyappTaskRunName {
     ByState,
 }
 /// One run of a task.
-pub struct MyappTaskRun<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct MyappTaskRun<S> {
     span: S,
 }
 
@@ -901,14 +841,8 @@ impl<S: ::opentelemetry::trace::Span> MyappTaskRun<S> {
     }
 }
 
-impl MyappTaskRun {
+impl MyappTaskRun<()> {
     pub const NAME: &'static str = "myapp.task.run";
-}
-
-impl Default for MyappTaskRun {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the template that `name` chooses. If a value of that template is empty or `_OTHER`, the span is named from the first other template whose attributes are all set, not empty, and not `_OTHER`, in this order: `run {myapp.task.id}`, `run {myapp.task.state}`. Otherwise it is named `myapp.task.run`.
@@ -980,7 +914,7 @@ pub enum WorkerTaskDispatchName {
 /// The scheduler handing a task to a worker.
 ///
 /// Ends when the worker accepts the task.
-pub struct WorkerTaskDispatch<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+pub struct WorkerTaskDispatch<S> {
     span: S,
 }
 
@@ -1018,14 +952,8 @@ impl<S: ::opentelemetry::trace::Span> WorkerTaskDispatch<S> {
     }
 }
 
-impl WorkerTaskDispatch {
+impl WorkerTaskDispatch<()> {
     pub const NAME: &'static str = "myapp.task.dispatch";
-}
-
-impl Default for WorkerTaskDispatch {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 
 /// The span is named from the template that `name` chooses. If a value of that template is empty, the span is named from the first other template whose attributes are all set and not empty, in this order: `dispatch {worker.host.name}:{worker.host.port}`. Otherwise it is named `dispatch`.

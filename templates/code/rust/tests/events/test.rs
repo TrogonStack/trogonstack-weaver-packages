@@ -6,7 +6,7 @@ use generated_semconv::{
     scope,
     SCHEMA_URL,
 };
-use opentelemetry::logs::{AnyValue, Severity};
+use opentelemetry::logs::{AnyValue, NoopLoggerProvider, Severity};
 use opentelemetry::trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState};
 use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider};
 
@@ -101,7 +101,7 @@ fn typed_events_have_schema_timestamps_severity_attributes_and_trace_context() {
     assert!(logs[1].record.timestamp().is_none());
     event::emit_myapp_task_finished(
         &context,
-        &logger::Logger::default(),
+        &logger::Logger::new(&NoopLoggerProvider::new(), Default::default()),
         attribute::MyappTaskState::Done,
         [],
     );

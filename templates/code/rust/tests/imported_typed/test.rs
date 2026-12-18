@@ -1,5 +1,8 @@
-use generated_semconv::{attribute, event, logger, metric, trace, tracer};
-use opentelemetry::KeyValue;
+use generated_semconv::{attribute, event, logger, meter, metric, trace, tracer};
+use opentelemetry::{
+    logs::NoopLoggerProvider, metrics::noop::NoopMeterProvider, trace::noop::NoopTracerProvider,
+    KeyValue,
+};
 
 #[test]
 fn typed_dependencies_and_plain_imported_values_work_together() {
@@ -8,7 +11,8 @@ fn typed_dependencies_and_plain_imported_values_work_together() {
         KeyValue::from(error),
         KeyValue::new("error.type", "timeout")
     );
-    metric::MyappTaskFailed::default().add(
+    let meter = meter::Meter::new(&NoopMeterProvider::new(), Default::default());
+    metric::MyappTaskFailed::new(&meter).add(
         1,
         error,
         attribute::MyappTaskId::from("task-1"),
@@ -17,13 +21,13 @@ fn typed_dependencies_and_plain_imported_values_work_together() {
     let context = opentelemetry::Context::new();
     event::emit_myapp_task_errored(
         &context,
-        &logger::Logger::default(),
+        &logger::Logger::new(&NoopLoggerProvider::new(), Default::default()),
         error,
         [event::MyappTaskErroredOption::ServerPort(443)],
     );
     let mut span = trace::start_myapp_task_dispatch(
         &context,
-        &tracer::Tracer::default(),
+        &tracer::Tracer::new(&NoopTracerProvider::new(), Default::default()),
         error,
         attribute::MyappTaskId::from("task-1"),
         [trace::MyappTaskDispatchStartAttr::ServerPort(443)],

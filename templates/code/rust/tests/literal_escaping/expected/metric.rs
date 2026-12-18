@@ -20,10 +20,6 @@ impl DemoLiteralCount {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for DemoLiteralCount {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 pub struct DemoLiteralCountObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -51,8 +47,4 @@ impl DemoLiteralCountObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for DemoLiteralCountObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }
