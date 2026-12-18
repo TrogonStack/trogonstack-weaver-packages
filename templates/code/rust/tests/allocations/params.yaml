@@ -1,0 +1,6 @@
+params:
+  public_metrics:
+    - probe.required
+    - probe.optional
+  public_events:
+    - probe.recorded

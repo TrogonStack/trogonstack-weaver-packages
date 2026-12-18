@@ -3,6 +3,7 @@ use ::opentelemetry::logs::LogRecord;
 use ::opentelemetry::trace::TraceContextExt;
 
 /// A measurement was recorded.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ProbeRecorded;
 
@@ -10,6 +11,7 @@ impl ProbeRecorded {
     pub const NAME: &'static str = "probe.recorded";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum ProbeRecordedOption {
     Severity(::opentelemetry::logs::Severity),
@@ -29,9 +31,10 @@ pub fn r#emit_probe_recorded<L: ::opentelemetry::logs::Logger>(context: &::opent
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(ProbeRecorded::NAME)) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(ProbeRecorded::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(ProbeRecorded::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -47,5 +50,5 @@ pub fn r#emit_probe_recorded<L: ::opentelemetry::logs::Logger>(context: &::opent
             ProbeRecordedOption::Severity(_) | ProbeRecordedOption::Timestamp(_) => continue,
         }
     }
-    logger.inner().emit(record);
+    logger.emit(record);
 }

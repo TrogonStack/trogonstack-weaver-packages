@@ -3,6 +3,7 @@ use ::opentelemetry::logs::LogRecord;
 use ::opentelemetry::trace::TraceContextExt;
 
 /// A task failed with an error.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct MyappTaskErrored;
 
@@ -10,6 +11,7 @@ impl MyappTaskErrored {
     pub const NAME: &'static str = "myapp.task.errored";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskErroredOption {
     Severity(::opentelemetry::logs::Severity),
@@ -28,9 +30,10 @@ pub fn r#emit_myapp_task_errored<L: ::opentelemetry::logs::Logger>(context: &::o
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(MyappTaskErrored::NAME)) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some(MyappTaskErrored::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name(MyappTaskErrored::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -45,5 +48,5 @@ pub fn r#emit_myapp_task_errored<L: ::opentelemetry::logs::Logger>(context: &::o
             MyappTaskErroredOption::Severity(_) | MyappTaskErroredOption::Timestamp(_) => continue,
         }
     }
-    logger.inner().emit(record);
+    logger.emit(record);
 }

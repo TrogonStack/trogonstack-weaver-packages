@@ -1,0 +1,9 @@
+file_format: definition/2
+spans:
+  - type: probe.run
+    kind: internal
+    requirement_level: recommended
+    stability: development
+    brief: Running a probe.
+    name:
+      note: "`run`"

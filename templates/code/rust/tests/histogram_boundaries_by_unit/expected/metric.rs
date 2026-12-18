@@ -1,7 +1,8 @@
 #![allow(deprecated)]
 /// Time a task took from start to finish.
+#[repr(transparent)]
 #[derive(Clone)]
-pub struct MyappTaskDuration {
+pub(crate) struct MyappTaskDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
 }
 
@@ -21,13 +22,10 @@ impl MyappTaskDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Time between a task being queued and started.
+#[repr(transparent)]
 #[derive(Clone)]
-pub struct MyappTaskLatency {
+pub(crate) struct MyappTaskLatency {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
 }
 
@@ -47,13 +45,10 @@ impl MyappTaskLatency {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskLatency {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Time a retried task took from start to finish.
+#[repr(transparent)]
 #[derive(Clone)]
-pub struct MyappTaskRetryDuration {
+pub(crate) struct MyappTaskRetryDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
 }
 
@@ -73,13 +68,10 @@ impl MyappTaskRetryDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskRetryDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Size of a task's payload.
+#[repr(transparent)]
 #[derive(Clone)]
-pub struct MyappTaskSize {
+pub(crate) struct MyappTaskSize {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
 }
 
@@ -97,8 +89,4 @@ impl MyappTaskSize {
         let attributes = [::opentelemetry::KeyValue::from(r#myapp_task_id)];
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for MyappTaskSize {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }

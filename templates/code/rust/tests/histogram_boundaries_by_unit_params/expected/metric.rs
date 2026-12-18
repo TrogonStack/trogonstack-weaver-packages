@@ -1,7 +1,8 @@
 #![allow(deprecated)]
 /// Time a task took from start to finish.
+#[repr(transparent)]
 #[derive(Clone)]
-pub struct MyappTaskDuration {
+pub(crate) struct MyappTaskDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
 }
 
@@ -20,13 +21,10 @@ impl MyappTaskDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Time a task waited in the queue, in minutes.
+#[repr(transparent)]
 #[derive(Clone)]
-pub struct MyappTaskQueueWait {
+pub(crate) struct MyappTaskQueueWait {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
 }
 
@@ -45,8 +43,4 @@ impl MyappTaskQueueWait {
         let attributes = [::opentelemetry::KeyValue::from(r#myapp_task_id)];
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for MyappTaskQueueWait {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }

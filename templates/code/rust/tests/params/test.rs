@@ -35,6 +35,29 @@ fn configured_identity(scope: &InstrumentationScope) {
 }
 
 #[test]
+fn typed_wrappers_preserve_the_underlying_layout() {
+    use opentelemetry::logs::{LoggerProvider, NoopLoggerProvider};
+    use opentelemetry::metrics::{Histogram, Meter};
+    use opentelemetry_sdk::logs::SdkLogger;
+    use opentelemetry_sdk::trace::{SdkTracer, Span};
+    use std::alloc::Layout;
+
+    fn same_layout<Handle, Inner>() {
+        assert_eq!(Layout::new::<Handle>(), Layout::new::<Inner>());
+    }
+
+    type NoopLogger = <NoopLoggerProvider as LoggerProvider>::Logger;
+    same_layout::<logger::Logger<NoopLogger>, NoopLogger>();
+    same_layout::<logger::Logger<SdkLogger>, SdkLogger>();
+    same_layout::<tracer::Tracer<SdkTracer>, SdkTracer>();
+    same_layout::<trace::BillingInvoiceIssue<Span>, Span>();
+    same_layout::<meter::Meter, Meter>();
+    same_layout::<metric::BillingInvoiceAmount, Histogram<f64>>();
+    same_layout::<attribute::BillingInvoiceId, opentelemetry::StringValue>();
+    same_layout::<attribute::BillingCurrency, opentelemetry::StringValue>();
+}
+
+#[test]
 fn configured_identity_is_shared_by_metrics_spans_and_events() {
     let metric_exporter = InMemoryMetricExporter::default();
     let metric_provider = SdkMeterProvider::builder()

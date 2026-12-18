@@ -1,4 +1,5 @@
 #![allow(deprecated)]
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum ProbeOptionalAttr {
     Optional(super::attribute::ProbeOptional),
@@ -12,6 +13,7 @@ impl From<ProbeOptionalAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Measurements with optional numeric attributes.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct ProbeOptional {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -34,10 +36,7 @@ impl ProbeOptional {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for ProbeOptional {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct ProbeOptionalObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -51,6 +50,7 @@ impl ProbeOptionalObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct ProbeOptionalObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,
@@ -68,11 +68,8 @@ impl ProbeOptionalObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for ProbeOptionalObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Measurements with a required numeric attribute.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct ProbeRequired {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -93,10 +90,7 @@ impl ProbeRequired {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for ProbeRequired {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct ProbeRequiredObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -108,6 +102,7 @@ impl ProbeRequiredObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct ProbeRequiredObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,
@@ -124,8 +119,4 @@ impl ProbeRequiredObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for ProbeRequiredObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }

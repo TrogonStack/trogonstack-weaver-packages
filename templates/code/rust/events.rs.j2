@@ -5,17 +5,20 @@ use ::opentelemetry::trace::TraceContextExt;
 
 {% import "signal_helpers.j2" as h %}
 {% for def in ctx.events %}
+{% set visibility = "pub" if def.id in params.public_events else "pub(crate)" %}
 {% set name = h.exported(def.qualified) %}
 {{ (h.docs(def) ~ "\n" ~ h.deprecated(def)) | trim }}
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct {{ name }};
+{{ visibility }} struct {{ name }};
 
 impl {{ name }} {
     pub const NAME: &'static str = {{ h.literal(def.name) }};
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
-pub enum {{ name }}Option {
+{{ visibility }} enum {{ name }}Option {
     Severity(::opentelemetry::logs::Severity),
     Timestamp(::std::time::SystemTime),
 {% for opt in def.optional %}
@@ -26,7 +29,7 @@ pub enum {{ name }}Option {
 {% endfor %}
 }
 {{ (h.docs(def) ~ "\n" ~ h.deprecated(def)) | trim }}
-pub fn {{ h.signal_fn('emit', def.qualified) }}<L: ::opentelemetry::logs::Logger>(context: &::opentelemetry::Context, logger: &super::logger::Logger<L>{% for req in def.required %}, {{ h.ident(req.attr_param) }}: {{ h.attr_type(req) }}{% endfor %}, options: impl IntoIterator<Item = {{ name }}Option>) {
+{{ visibility }} fn {{ h.signal_fn('emit', def.qualified) }}<L: ::opentelemetry::logs::Logger>(context: &::opentelemetry::Context, logger: &super::logger::Logger<L>{% for req in def.required %}, {{ h.ident(req.attr_param) }}: {{ h.attr_type(req) }}{% endfor %}, options: impl IntoIterator<Item = {{ name }}Option>) {
     let mut severity = ::opentelemetry::logs::Severity::Info;
     let mut timestamp = None;
 {% if def.optional %}
@@ -41,9 +44,10 @@ pub fn {{ h.signal_fn('emit', def.qualified) }}<L: ::opentelemetry::logs::Logger
 {% endif %}
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some({{ name }}::NAME)) { return; }
+    let logger = logger.inner();
+    if !logger.event_enabled(severity, "", Some({{ name }}::NAME)) { return; }
     let _context_guard = context.clone().attach();
-    let mut record = logger.inner().create_log_record();
+    let mut record = logger.create_log_record();
     record.set_event_name({{ name }}::NAME);
     record.set_severity_number(severity);
     record.set_observed_timestamp(::std::time::SystemTime::now());
@@ -64,7 +68,7 @@ pub fn {{ h.signal_fn('emit', def.qualified) }}<L: ::opentelemetry::logs::Logger
         }
     }
 {% endif %}
-    logger.inner().emit(record);
+    logger.emit(record);
 }
 {% endfor %}
 {% endfilter -%}{{ "\n" -}}

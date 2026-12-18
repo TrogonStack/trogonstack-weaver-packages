@@ -61,3 +61,10 @@ events:
     attributes:
       - ref: acme.billing.invoice.id
         requirement_level: required
+  - name: acme.billing.invoice.delivery_delayed
+    stability: development
+    requirement_level: opt_in
+    brief: Delivery of an issued invoice was delayed.
+    attributes:
+      - ref: acme.billing.invoice.id
+        requirement_level: required

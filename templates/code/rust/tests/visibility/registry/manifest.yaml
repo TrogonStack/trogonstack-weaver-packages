@@ -1,0 +1,3 @@
+file_format: definition_manifest/2.0
+name: visibility
+schema_url: https://example.com/schemas/visibility/1.0.0

@@ -1,4 +1,5 @@
 #![allow(deprecated)]
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskFailedAttr {
     ServerPort(i64),
@@ -12,6 +13,7 @@ impl From<MyappTaskFailedAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Number of tasks that failed.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFailed {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -34,10 +36,7 @@ impl MyappTaskFailed {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for MyappTaskFailed {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct MyappTaskFailedObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -51,6 +50,7 @@ impl MyappTaskFailedObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFailedObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,
@@ -67,8 +67,4 @@ impl MyappTaskFailedObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for MyappTaskFailedObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }

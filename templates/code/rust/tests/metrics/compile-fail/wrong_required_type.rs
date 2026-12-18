@@ -1,5 +1,7 @@
-use generated_semconv::{attribute, metric};
+use generated_semconv::{attribute, meter::Meter, metric};
+use opentelemetry::metrics::noop::NoopMeterProvider;
 
 fn main() {
-    metric::MyappTaskDuration::default().record(0.1, attribute::MyappTaskState::Done, []);
+    let meter = Meter::new(&NoopMeterProvider::new(), Default::default());
+    metric::MyappTaskDuration::new(&meter).record(0.1, attribute::MyappTaskState::Done, []);
 }

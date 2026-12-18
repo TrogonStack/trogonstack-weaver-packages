@@ -2,6 +2,7 @@
 /// Number of CPUs the host has.
 #[deprecated(note = "Use `myapp.host.cpu.logical_count` instead.")]
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(transparent)]
 pub struct MyappHostCpuCount(i64);
 
 #[allow(deprecated)]
@@ -43,6 +44,7 @@ impl From<MyappHostCpuCount> for ::opentelemetry::logs::AnyValue {
 
 /// Name of the host.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappHostName(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -108,6 +110,7 @@ impl From<MyappHostName> for ::opentelemetry::logs::AnyValue {
 
 /// Role the host plays in the cluster.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappHostRole(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -173,6 +176,7 @@ impl From<MyappHostRole> for ::opentelemetry::logs::AnyValue {
 
 /// Type of the host.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(Rust)]
 pub enum MyappHostType {
     /// A physical host.
     Physical,
@@ -230,6 +234,7 @@ impl From<MyappHostType> for ::opentelemetry::logs::AnyValue {
 
 /// Name of the queue.
 #[derive(Debug, Clone, PartialEq)]
+#[repr(transparent)]
 pub struct MyappQueueName(::opentelemetry::StringValue);
 
 #[allow(deprecated)]
@@ -295,6 +300,7 @@ impl From<MyappQueueName> for ::opentelemetry::logs::AnyValue {
 
 /// Number of items currently in the queue.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(transparent)]
 pub struct MyappQueueSize(i64);
 
 #[allow(deprecated)]

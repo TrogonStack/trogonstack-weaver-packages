@@ -1,6 +1,12 @@
 use generated_semconv::{attribute, resource, SCHEMA_URL};
-use opentelemetry::{Key, Value};
+use opentelemetry::{Key, KeyValue, Value};
 use opentelemetry_sdk::Resource;
+
+fn build_resource(attributes: impl IntoIterator<Item = KeyValue>) -> Resource {
+    Resource::builder_empty()
+        .with_schema_url(attributes, SCHEMA_URL)
+        .build()
+}
 
 #[test]
 fn entity_exports_identity_description_and_schema() {
@@ -16,7 +22,7 @@ fn entity_exports_identity_description_and_schema() {
     assert_eq!(attributes[0].value.as_str(), "worker-1");
     assert_eq!(attributes[1].value.as_str(), "virtual");
     assert_eq!(entity.attributes().count(), 2);
-    let resource = Resource::from(entity);
+    let resource = build_resource(entity.into_attributes());
     assert_eq!(resource.schema_url(), Some(SCHEMA_URL));
     assert_eq!(resource.len(), 2);
 }
@@ -33,7 +39,8 @@ fn refinement_requires_its_description_attribute() {
         entity.attributes().nth(1).unwrap().key.as_str(),
         "myapp.host.role"
     );
-    assert_eq!(Resource::from(entity).len(), 2);
+    let attributes: Vec<_> = entity.attributes().collect();
+    assert!(entity.into_attributes().eq(attributes));
 }
 
 #[test]
@@ -42,7 +49,7 @@ fn consuming_export_preserves_owned_string_storage() {
     owned.shrink_to_fit();
     let original = owned.as_ptr();
     let entity = resource::MyappHost::new(attribute::MyappHostName::from(owned), []);
-    let resource: Resource = entity.into();
+    let resource = build_resource(entity.into_attributes());
     let value = resource
         .iter()
         .find(|(key, _)| **key == Key::from("myapp.host.name"))
@@ -70,7 +77,9 @@ fn optional_attribute_overflow_preserves_values_and_order() {
         attributes.last().unwrap().value,
         Value::String("physical".into())
     );
-    let resource: Resource = entity.into();
+    let owned: Vec<_> = entity.into_attributes().collect();
+    assert_eq!(owned, attributes);
+    let resource = build_resource(owned);
     assert_eq!(
         resource.get(&Key::from("myapp.host.type")),
         Some(Value::String("physical".into()))

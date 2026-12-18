@@ -1,9 +1,50 @@
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
+
+pub mod active {
+    use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
+    use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
+
+    #[repr(transparent)]
+    pub struct ActiveSpan<A> {
+        context: Context,
+        attributes: PhantomData<fn() -> A>,
+    }
+
+    impl<A> ActiveSpan<A> {
+        pub fn set_status(&self, status: ::opentelemetry::trace::Status) {
+            self.context.span().set_status(status);
+        }
+
+        pub fn record_error(&self, error: &dyn ::std::error::Error) {
+            self.context.span().record_error(error);
+        }
+    }
+
+    impl<A: Into<KeyValue>> ActiveSpan<A> {
+        pub fn set_attributes(&self, attributes: impl IntoIterator<Item = A>) {
+            for attribute in attributes {
+                self.context.span().set_attribute(attribute.into());
+            }
+        }
+    }
+
+    impl<A> Drop for ActiveSpan<A> {
+        fn drop(&mut self) {
+            self.context.span().end();
+        }
+    }
+
+    pub(super) fn run<A, R>(context: Context, operation: impl AsyncFnOnce(&ActiveSpan<A>) -> R) -> impl Future<Output = R> {
+        let active = ActiveSpan { context: context.clone(), attributes: PhantomData };
+        async move { operation(&active).await }.with_context(context)
+    }
+}
 
 mod span_name {
     use ::std::fmt::Write as _;
 
+    #[repr(Rust)]
     pub(super) enum Part {
         Text(&'static str),
         Attribute(&'static str),
@@ -61,11 +102,20 @@ mod span_name {
 }
 
 /// An invoice is being issued.
-pub struct BillingInvoiceIssue<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+#[repr(transparent)]
+pub struct BillingInvoiceIssue<S> {
     span: S,
 }
 
 impl<S: ::opentelemetry::trace::Span> BillingInvoiceIssue<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -88,25 +138,16 @@ impl<S: ::opentelemetry::trace::Span> BillingInvoiceIssue<S> {
     }
 }
 
-impl BillingInvoiceIssue {
+impl BillingInvoiceIssue<()> {
     pub const NAME: &'static str = "acme.billing.invoice.issue";
 }
 
-impl Default for BillingInvoiceIssue {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
-}
-
 /// The span is named from the first of these templates whose attributes are all set and not empty: `invoice {acme.billing.invoice.id}`. Otherwise it is named `acme.billing.invoice.issue`.
-pub fn r#start_billing_invoice_issue<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#billing_invoice_id: super::attribute::BillingInvoiceId) -> BillingInvoiceIssue<T::Span> {
+pub fn r#start_billing_invoice_issue<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#billing_invoice_id: super::attribute::BillingInvoiceId) -> BillingInvoiceIssue<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#billing_invoice_id)].into_iter().collect();
     let name = span_name::select(&attributes, "acme.billing.invoice.issue", &[
         &[span_name::Part::Text("invoice "), span_name::Part::Attribute("acme.billing.invoice.id")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     BillingInvoiceIssue { span }
 }

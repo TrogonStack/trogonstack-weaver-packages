@@ -1,6 +1,7 @@
 #![allow(deprecated)]
+#[repr(transparent)]
 #[derive(Clone, Debug)]
-pub enum EdgeUpstreamDurationAttr {
+pub(crate) enum EdgeUpstreamDurationAttr {
     ServerPort(i64),
 }
 
@@ -12,8 +13,9 @@ impl From<EdgeUpstreamDurationAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Time spent waiting on an upstream server.
+#[repr(transparent)]
 #[derive(Clone)]
-pub struct EdgeUpstreamDuration {
+pub(crate) struct EdgeUpstreamDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
 }
 
@@ -35,10 +37,7 @@ impl EdgeUpstreamDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for EdgeUpstreamDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskFailedAttr {
     HttpRequestMethodList(Vec<::opentelemetry::StringValue>),
@@ -52,6 +51,7 @@ impl From<MyappTaskFailedAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Number of tasks that failed.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFailed {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -74,10 +74,7 @@ impl MyappTaskFailed {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for MyappTaskFailed {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct MyappTaskFailedObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -91,6 +88,7 @@ impl MyappTaskFailedObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFailedObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,
@@ -107,8 +105,4 @@ impl MyappTaskFailedObservable {
             .build();
         Self { _instrument: instrument }
     }
-}
-
-impl Default for MyappTaskFailedObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
 }

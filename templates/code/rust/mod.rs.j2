@@ -17,15 +17,27 @@ pub mod scope;
 pub mod options;
 {% endif %}
 {% if ctx.has_metrics %}
+{% if not params.public_metrics %}
+#[allow(dead_code)]
+{% endif %}
 pub mod meter;
 {% endif %}
 {% if ctx.has_spans %}
+{% if not params.public_spans %}
+#[allow(dead_code)]
+{% endif %}
 pub mod tracer;
 {% endif %}
 {% if ctx.has_events %}
+{% if not params.public_events %}
+#[allow(dead_code)]
+{% endif %}
 pub mod logger;
 {% endif %}
 {% for module in ctx.signal_modules %}
+{% if ctx.private_signals[module] %}
+#[allow(dead_code)]
+{% endif %}
 pub mod {{ module }};
 {% endfor %}
 {% endfilter -%}{{ "\n" -}}

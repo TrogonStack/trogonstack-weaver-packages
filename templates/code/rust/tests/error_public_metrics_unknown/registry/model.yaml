@@ -1,0 +1,11 @@
+file_format: definition/2
+metrics:
+  - name: acme.probe.count
+    requirement_level: recommended
+    instrument: counter
+    unit: "{tick}"
+    stability: stable
+    brief: Number of ticks.
+    annotations:
+      code_generation:
+        metric_value_type: int

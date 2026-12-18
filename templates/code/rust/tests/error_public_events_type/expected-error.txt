@@ -1,0 +1,1 @@
+public_events must be an array of signal IDs

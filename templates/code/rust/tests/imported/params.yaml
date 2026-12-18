@@ -1,0 +1,8 @@
+params:
+  public_metrics:
+    - myapp.task.failed
+  public_spans:
+    - edge.upstream.request
+    - edge.upstream.methods
+  public_events:
+    - edge.upstream.failed

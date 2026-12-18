@@ -1,0 +1,5 @@
+params:
+  vendor_prefixes: [acme]
+  public_events: [acme.worker.tick]
+  public_metrics: [acme.worker.count]
+  public_spans: [acme.probe.run]

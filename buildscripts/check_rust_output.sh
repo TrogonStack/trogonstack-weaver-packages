@@ -29,10 +29,26 @@ for test_dir in "${PACKAGE_DIR}"/tests/*/; do
     exit 1
   fi
 
+  awk '
+    FNR == 1 { represented = 0 }
+    /^[[:space:]]*#\[repr\((transparent|Rust)\)\]/ { represented = 1; next }
+    /^[[:space:]]*(#\[|\/\/|$)/ { next }
+    /^[[:space:]]*(pub(\([^)]+\))?[[:space:]]+)?(struct|enum)[[:space:]]/ && !represented {
+      print FILENAME ":" FNR ": missing explicit repr: " $0
+      bad = 1
+    }
+    { represented = 0 }
+    END { exit bad }
+  ' "${expected}"/*.rs
+
   crate_dir="${WORK_DIR}/${test_name}"
   mkdir -p "${crate_dir}/src"
   cp -R "${expected}/." "${crate_dir}/src/"
   mv "${crate_dir}/src/mod.rs" "${crate_dir}/src/lib.rs"
+  if [[ -f "${test_dir}internal.rs" ]]; then
+    cp "${test_dir}internal.rs" "${crate_dir}/src/internal.rs"
+    printf '\n#[cfg(test)]\nmod internal;\n' >>"${crate_dir}/src/lib.rs"
+  fi
   if [[ -f "${test_dir}test.rs" ]]; then
     mkdir -p "${crate_dir}/tests"
     cp "${test_dir}test.rs" "${crate_dir}/tests/attributes.rs"
@@ -51,7 +67,6 @@ publish = false
 
 [dependencies]
 opentelemetry = { version = "=${OTEL_RUST_VERSION}", features = ["logs", "metrics", "trace"] }
-opentelemetry_sdk = { version = "=${OTEL_RUST_VERSION}", features = ["logs", "metrics", "trace", "testing"] }
 smallvec = { version = "=1.16.2", features = ["const_generics"] }
 EOF
 
@@ -74,7 +89,6 @@ publish = false
 
 [dependencies]
 opentelemetry = "=${OTEL_RUST_VERSION}"
-opentelemetry_sdk = "=${OTEL_RUST_VERSION}"
 smallvec = { version = "=1.16.2", features = ["const_generics"] }
 EOF
     printf '\nupstream = { path = "upstream" }\n' >>"${crate_dir}/Cargo.toml"
@@ -86,10 +100,23 @@ EOF
     ) || { echo "  FAIL: ${test_name} dependency fails Rust validation."; exit 1; }
   fi
 
+  cat >>"${crate_dir}/Cargo.toml" <<EOF
+
+[dev-dependencies]
+opentelemetry_sdk = { version = "=${OTEL_RUST_VERSION}", features = ["logs", "metrics", "trace", "testing"] }
+EOF
+
+  if [[ "${test_name}" == params ]]; then
+    cat >>"${crate_dir}/Cargo.toml" <<EOF
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread"] }
+EOF
+  fi
+
   (
     cd "${crate_dir}"
     cargo fmt --all || exit 1
     cargo fmt --all --check || exit 1
+    cargo check --lib || exit 1
     if [[ "${test_name}" == allocations || -f "${test_dir}tests/allocations.rs" ]]; then
       cargo test --release -- --nocapture || exit 1
     else

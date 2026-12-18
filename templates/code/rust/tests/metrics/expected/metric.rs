@@ -1,5 +1,6 @@
 #![allow(deprecated)]
 /// Number of authentication attempts.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct AuthAttempts {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -20,10 +21,7 @@ impl AuthAttempts {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for AuthAttempts {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct AuthAttemptsObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -35,6 +33,7 @@ impl AuthAttemptsObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct AuthAttemptsObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,
@@ -52,12 +51,9 @@ impl AuthAttemptsObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for AuthAttemptsObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Number of tasks waiting in the queue.
 #[deprecated(note = "Replaced by `myapp.task.active`.")]
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappQueueDepth {
     instrument: ::opentelemetry::metrics::Gauge<i64>,
@@ -78,10 +74,7 @@ impl MyappQueueDepth {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappQueueDepth {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct MyappQueueDepthObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<i64>,
 }
@@ -93,6 +86,7 @@ impl MyappQueueDepthObserver<'_> {
     }
 }
 #[deprecated(note = "Replaced by `myapp.task.active`.")]
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappQueueDepthObservable {
     _instrument: ::opentelemetry::metrics::ObservableGauge<i64>,
@@ -110,11 +104,8 @@ impl MyappQueueDepthObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappQueueDepthObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Number of tasks currently running.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskActive {
     instrument: ::opentelemetry::metrics::UpDownCounter<i64>,
@@ -135,10 +126,7 @@ impl MyappTaskActive {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for MyappTaskActive {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct MyappTaskActiveObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<i64>,
 }
@@ -150,6 +138,7 @@ impl MyappTaskActiveObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskActiveObservable {
     _instrument: ::opentelemetry::metrics::ObservableUpDownCounter<i64>,
@@ -167,10 +156,7 @@ impl MyappTaskActiveObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappTaskActiveObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskDurationAttr {
     /// Opt-in: the convention records it only when a user asks for it.
@@ -190,6 +176,7 @@ impl From<MyappTaskDurationAttr> for ::opentelemetry::KeyValue {
 /// Time a task took from start to finish.
 ///
 /// Measured by the worker that ran the task.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -213,11 +200,8 @@ impl MyappTaskDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
 /// Fractional active task adjustment.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFloatActive {
     instrument: ::opentelemetry::metrics::UpDownCounter<f64>,
@@ -238,10 +222,7 @@ impl MyappTaskFloatActive {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for MyappTaskFloatActive {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct MyappTaskFloatActiveObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<f64>,
 }
@@ -253,6 +234,7 @@ impl MyappTaskFloatActiveObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFloatActiveObservable {
     _instrument: ::opentelemetry::metrics::ObservableUpDownCounter<f64>,
@@ -270,11 +252,8 @@ impl MyappTaskFloatActiveObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappTaskFloatActiveObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Fractional queue depth.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFloatDepth {
     instrument: ::opentelemetry::metrics::Gauge<f64>,
@@ -295,10 +274,7 @@ impl MyappTaskFloatDepth {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskFloatDepth {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct MyappTaskFloatDepthObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<f64>,
 }
@@ -310,6 +286,7 @@ impl MyappTaskFloatDepthObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFloatDepthObservable {
     _instrument: ::opentelemetry::metrics::ObservableGauge<f64>,
@@ -327,11 +304,8 @@ impl MyappTaskFloatDepthObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappTaskFloatDepthObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Fractional tasks started.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFloatStarted {
     instrument: ::opentelemetry::metrics::Counter<f64>,
@@ -352,10 +326,7 @@ impl MyappTaskFloatStarted {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for MyappTaskFloatStarted {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct MyappTaskFloatStartedObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<f64>,
 }
@@ -367,6 +338,7 @@ impl MyappTaskFloatStartedObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskFloatStartedObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<f64>,
@@ -384,11 +356,8 @@ impl MyappTaskFloatStartedObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappTaskFloatStartedObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
 /// Task payload size.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskPayload {
     instrument: ::opentelemetry::metrics::Histogram<u64>,
@@ -410,10 +379,7 @@ impl MyappTaskPayload {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskPayload {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskRetryDurationAttr {
     /// Opt-in: the convention records it only when a user asks for it.
@@ -430,6 +396,7 @@ impl From<MyappTaskRetryDurationAttr> for ::opentelemetry::KeyValue {
 /// Time a retried task took from start to finish.
 ///
 /// Recorded only for tasks that ran more than once.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskRetryDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -453,10 +420,7 @@ impl MyappTaskRetryDuration {
         self.instrument.record(value, &attributes);
     }
 }
-
-impl Default for MyappTaskRetryDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskStartedAttr {
     /// Recommended: When the scheduler assigned an id before the task started.
@@ -472,6 +436,7 @@ impl From<MyappTaskStartedAttr> for ::opentelemetry::KeyValue {
 }
 /// Number of tasks started.
 /// Opt-in: record only when the user requests it.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskStarted {
     instrument: ::opentelemetry::metrics::Counter<u64>,
@@ -493,10 +458,7 @@ impl MyappTaskStarted {
         self.instrument.add(value, &attributes);
     }
 }
-
-impl Default for MyappTaskStarted {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
-}
+#[repr(transparent)]
 pub struct MyappTaskStartedObserver<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<u64>,
 }
@@ -509,6 +471,7 @@ impl MyappTaskStartedObserver<'_> {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct MyappTaskStartedObservable {
     _instrument: ::opentelemetry::metrics::ObservableCounter<u64>,
@@ -526,10 +489,7 @@ impl MyappTaskStartedObservable {
         Self { _instrument: instrument }
     }
 }
-
-impl Default for MyappTaskStartedObservable {
-    fn default() -> Self { Self::new(&super::meter::Meter::default(), |_| {}) }
-}
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum WorkerTaskDurationAttr {
     /// Opt-in: the convention records it only when a user asks for it.
@@ -549,6 +509,7 @@ impl From<WorkerTaskDurationAttr> for ::opentelemetry::KeyValue {
 /// Time a task took on the worker that ran it.
 ///
 /// Measured by the worker that ran the task.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct WorkerTaskDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -571,8 +532,4 @@ impl WorkerTaskDuration {
         attributes.extend(options.into_iter().map(::opentelemetry::KeyValue::from));
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for WorkerTaskDuration {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }

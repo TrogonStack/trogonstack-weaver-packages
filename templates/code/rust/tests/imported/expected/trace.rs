@@ -1,9 +1,50 @@
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
+
+pub mod active {
+    use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
+    use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
+
+    #[repr(transparent)]
+    pub struct ActiveSpan<A> {
+        context: Context,
+        attributes: PhantomData<fn() -> A>,
+    }
+
+    impl<A> ActiveSpan<A> {
+        pub fn set_status(&self, status: ::opentelemetry::trace::Status) {
+            self.context.span().set_status(status);
+        }
+
+        pub fn record_error(&self, error: &dyn ::std::error::Error) {
+            self.context.span().record_error(error);
+        }
+    }
+
+    impl<A: Into<KeyValue>> ActiveSpan<A> {
+        pub fn set_attributes(&self, attributes: impl IntoIterator<Item = A>) {
+            for attribute in attributes {
+                self.context.span().set_attribute(attribute.into());
+            }
+        }
+    }
+
+    impl<A> Drop for ActiveSpan<A> {
+        fn drop(&mut self) {
+            self.context.span().end();
+        }
+    }
+
+    pub(super) fn run<A, R>(context: Context, operation: impl AsyncFnOnce(&ActiveSpan<A>) -> R) -> impl Future<Output = R> {
+        let active = ActiveSpan { context: context.clone(), attributes: PhantomData };
+        async move { operation(&active).await }.with_context(context)
+    }
+}
 
 mod span_name {
     use ::std::fmt::Write as _;
 
+    #[repr(Rust)]
     pub(super) enum Part {
         Text(&'static str),
         Attribute(&'static str),
@@ -61,11 +102,20 @@ mod span_name {
 }
 
 /// A request named from attempted methods.
-pub struct EdgeUpstreamMethods<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+#[repr(transparent)]
+pub struct EdgeUpstreamMethods<S> {
     span: S,
 }
 
 impl<S: ::opentelemetry::trace::Span> EdgeUpstreamMethods<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<::std::convert::Infallible>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -88,28 +138,20 @@ impl<S: ::opentelemetry::trace::Span> EdgeUpstreamMethods<S> {
     }
 }
 
-impl EdgeUpstreamMethods {
+impl EdgeUpstreamMethods<()> {
     pub const NAME: &'static str = "edge.upstream.methods";
 }
 
-impl Default for EdgeUpstreamMethods {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
-}
-
 /// The span is named from the first of these templates whose attributes are all set and not empty: `{http.request.method_list}`. Otherwise it is named `edge.upstream.methods`.
-pub fn r#start_edge_upstream_methods<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#http_request_method_list: Vec<::opentelemetry::StringValue>) -> EdgeUpstreamMethods<T::Span> {
+pub fn r#start_edge_upstream_methods<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#http_request_method_list: Vec<::opentelemetry::StringValue>) -> EdgeUpstreamMethods<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::new("http.request.method_list", ::opentelemetry::Value::Array(::opentelemetry::Array::String(r#http_request_method_list)))].into_iter().collect();
     let name = span_name::select(&attributes, "edge.upstream.methods", &[
         &[span_name::Part::Attribute("http.request.method_list")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Client)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Client, attributes);
     EdgeUpstreamMethods { span }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum EdgeUpstreamRequestStartAttr {
     /// Conditionally required: If the request failed.
@@ -125,6 +167,7 @@ impl From<EdgeUpstreamRequestStartAttr> for ::opentelemetry::KeyValue {
         }
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum EdgeUpstreamRequestAttr {
     HttpRequestMethodList(Vec<::opentelemetry::StringValue>),
@@ -137,12 +180,27 @@ impl From<EdgeUpstreamRequestAttr> for EdgeUpstreamRequestStartAttr {
         }
     }
 }
+
+impl From<EdgeUpstreamRequestAttr> for ::opentelemetry::KeyValue {
+    fn from(value: EdgeUpstreamRequestAttr) -> Self {
+        EdgeUpstreamRequestStartAttr::from(value).into()
+    }
+}
 /// A request to an upstream server.
-pub struct EdgeUpstreamRequest<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+#[repr(transparent)]
+pub struct EdgeUpstreamRequest<S> {
     span: S,
 }
 
 impl<S: ::opentelemetry::trace::Span> EdgeUpstreamRequest<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<EdgeUpstreamRequestAttr>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -168,25 +226,16 @@ impl<S: ::opentelemetry::trace::Span> EdgeUpstreamRequest<S> {
     }
 }
 
-impl EdgeUpstreamRequest {
+impl EdgeUpstreamRequest<()> {
     pub const NAME: &'static str = "edge.upstream.request";
 }
 
-impl Default for EdgeUpstreamRequest {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
-}
-
 /// The span is named from the first of these templates whose attributes are all set and not empty: `{server.address}:{server.port}`. Otherwise it is named `edge.upstream.request`.
-pub fn r#start_edge_upstream_request<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, r#server_address: ::opentelemetry::StringValue, r#server_port: i64, options: impl IntoIterator<Item = EdgeUpstreamRequestStartAttr>) -> EdgeUpstreamRequest<T::Span> {
+pub fn r#start_edge_upstream_request<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#server_address: ::opentelemetry::StringValue, r#server_port: i64, options: impl IntoIterator<Item = EdgeUpstreamRequestStartAttr>) -> EdgeUpstreamRequest<T::Span> {
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::new("server.address", r#server_address), ::opentelemetry::KeyValue::new("server.port", r#server_port)].into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from)).collect();
     let name = span_name::select(&attributes, "edge.upstream.request", &[
         &[span_name::Part::Attribute("server.address"), span_name::Part::Text(":"), span_name::Part::Attribute("server.port")],
     ]);
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Client)
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Client, attributes);
     EdgeUpstreamRequest { span }
 }

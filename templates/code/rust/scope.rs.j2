@@ -1,5 +1,6 @@
 {%- filter trim %}
 {% import "signal_helpers.j2" as h %}
+#[repr(transparent)]
 #[derive(Clone, Debug, Default)]
 pub struct Scope {
     pub attributes: Vec<::opentelemetry::KeyValue>,

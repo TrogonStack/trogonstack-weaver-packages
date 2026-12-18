@@ -1,4 +1,5 @@
 #![allow(deprecated)]
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum BillingInvoiceAmountAttr {
     Currency(super::attribute::BillingCurrency),
@@ -14,6 +15,7 @@ impl From<BillingInvoiceAmountAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// Amount of each issued invoice.
+#[repr(transparent)]
 #[derive(Clone)]
 pub struct BillingInvoiceAmount {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
@@ -35,8 +37,4 @@ impl BillingInvoiceAmount {
         attributes.extend(options.into_iter().map(::opentelemetry::KeyValue::from));
         self.instrument.record(value, &attributes);
     }
-}
-
-impl Default for BillingInvoiceAmount {
-    fn default() -> Self { Self::new(&super::meter::Meter::default()) }
 }

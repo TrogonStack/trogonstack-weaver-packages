@@ -1,5 +1,7 @@
-use generated_semconv::metric;
+use generated_semconv::{meter::Meter, metric};
+use opentelemetry::metrics::noop::NoopMeterProvider;
 
 fn main() {
-    metric::MyappTaskStarted::default().add(-1_i64, []);
+    let meter = Meter::new(&NoopMeterProvider::new(), Default::default());
+    metric::MyappTaskStarted::new(&meter).add(-1_i64, []);
 }

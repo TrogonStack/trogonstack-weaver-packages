@@ -1,6 +1,46 @@
 {%- filter trim %}
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
+
+pub mod active {
+    use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
+    use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
+
+    #[repr(transparent)]
+    pub struct ActiveSpan<A> {
+        context: Context,
+        attributes: PhantomData<fn() -> A>,
+    }
+
+    impl<A> ActiveSpan<A> {
+        pub fn set_status(&self, status: ::opentelemetry::trace::Status) {
+            self.context.span().set_status(status);
+        }
+
+        pub fn record_error(&self, error: &dyn ::std::error::Error) {
+            self.context.span().record_error(error);
+        }
+    }
+
+    impl<A: Into<KeyValue>> ActiveSpan<A> {
+        pub fn set_attributes(&self, attributes: impl IntoIterator<Item = A>) {
+            for attribute in attributes {
+                self.context.span().set_attribute(attribute.into());
+            }
+        }
+    }
+
+    impl<A> Drop for ActiveSpan<A> {
+        fn drop(&mut self) {
+            self.context.span().end();
+        }
+    }
+
+    pub(super) fn run<A, R>(context: Context, operation: impl AsyncFnOnce(&ActiveSpan<A>) -> R) -> impl Future<Output = R> {
+        let active = ActiveSpan { context: context.clone(), attributes: PhantomData };
+        async move { operation(&active).await }.with_context(context)
+    }
+}
 
 {% import "signal_helpers.j2" as h %}
 {% macro name_select(templates, fallback) -%}
@@ -19,6 +59,7 @@ span_name::select(&attributes, {{ h.literal(fallback) }}, &[
 mod span_name {
     use ::std::fmt::Write as _;
 
+    #[repr({{ "transparent" if [ctx.name_part_kinds.text, ctx.name_part_kinds.attribute, ctx.name_part_kinds.enum] | select | list | length == 1 else "Rust" }})]
     pub(super) enum Part {
 {% if ctx.name_part_kinds.text %}
         Text(&'static str),
@@ -96,11 +137,13 @@ mod span_name {
 
 {% endif %}
 {% for def in ctx.spans %}
+{% set visibility = "pub" if def.id in params.public_spans else "pub(crate)" %}
 {% set name = h.exported(def.qualified) %}
 {% set span = name %}
 {% if def.optional %}
+#[repr({{ "transparent" if def.optional | length == 1 else "Rust" }})]
 #[derive(Clone, Debug)]
-pub enum {{ name }}StartAttr {
+{{ visibility }} enum {{ name }}StartAttr {
 {% for opt in def.optional %}
 {% if opt.requirement_doc %}
     {{ opt.requirement_doc | comment | indent(4) }}
@@ -120,8 +163,9 @@ impl From<{{ name }}StartAttr> for ::opentelemetry::KeyValue {
 }
 {% endif %}
 {% if def.has_late_attrs %}
+#[repr({{ "transparent" if def.optional | rejectattr("sampling_relevant") | list | length == 1 else "Rust" }})]
 #[derive(Clone, Debug)]
-pub enum {{ name }}Attr {
+{{ visibility }} enum {{ name }}Attr {
 {% for opt in def.optional if not opt.sampling_relevant %}
     {{ h.exported(opt.attr_short_name) }}({{ h.attr_type(opt) }}),
 {% endfor %}
@@ -136,11 +180,18 @@ impl From<{{ name }}Attr> for {{ name }}StartAttr {
         }
     }
 }
+
+impl From<{{ name }}Attr> for ::opentelemetry::KeyValue {
+    fn from(value: {{ name }}Attr) -> Self {
+        {{ name }}StartAttr::from(value).into()
+    }
+}
 {% endif %}
 {% if def.name_variants %}
 /// The name template a `{{ def.id }}` span starts with.
+#[repr({{ "transparent" if def.name_variants | length == 1 and def.name_field_capacity == 1 else "Rust" }})]
 #[derive(Clone, Debug)]
-pub enum {{ name }}Name {
+{{ visibility }} enum {{ name }}Name {
 {% for variant in def.name_variants %}
     /// `{{ variant.pattern_doc }}`
 {% if variant.fields %}
@@ -151,8 +202,9 @@ pub enum {{ name }}Name {
 {% endfor %}
 }
 {% elif not def.name_derived %}
+#[repr(transparent)]
 #[derive(Clone, Debug, Default)]
-pub struct {{ name }}Name(::std::borrow::Cow<'static, str>);
+{{ visibility }} struct {{ name }}Name(::std::borrow::Cow<'static, str>);
 
 impl From<&'static str> for {{ name }}Name {
     fn from(value: &'static str) -> Self { Self(::std::borrow::Cow::Borrowed(value)) }
@@ -167,11 +219,20 @@ impl From<::std::borrow::Cow<'static, str>> for {{ name }}Name {
 }
 {% endif %}
 {{ (h.docs(def) ~ "\n" ~ h.deprecated(def)) | trim }}
-pub struct {{ span }}<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+#[repr(transparent)]
+{{ visibility }} struct {{ span }}<S> {
     span: S,
 }
 
 impl<S: ::opentelemetry::trace::Span> {{ span }}<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<{{ name ~ "Attr" if def.has_late_attrs else "::std::convert::Infallible" }}>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -217,20 +278,14 @@ impl<S: ::opentelemetry::trace::Span> {{ span }}<S> {
 {% endif %}
 }
 
-impl {{ span }} {
+impl {{ span }}<()> {
     pub const NAME: &'static str = {{ h.literal(def.type) }};
-}
-
-impl Default for {{ span }} {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
 }
 {{ h.deprecated(def) }}
 {% if def.name_doc %}
 {{ def.name_doc | comment }}
 {% endif %}
-pub fn {{ h.signal_fn('start', def.qualified) }}<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>{% if not def.name_derived or def.name_variants %}, name: {{ name }}Name{% endif %}{% for req in def.required %}, {{ h.ident(req.attr_param) }}: {{ h.attr_type(req) }}{% endfor %}{% if def.optional %}, options: impl IntoIterator<Item = {{ name }}StartAttr>{% endif %}) -> {{ span }}<T::Span> {
+{{ visibility }} fn {{ h.signal_fn('start', def.qualified) }}<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>{% if not def.name_derived or def.name_variants %}, name: {{ name }}Name{% endif %}{% for req in def.required %}, {{ h.ident(req.attr_param) }}: {{ h.attr_type(req) }}{% endfor %}{% if def.optional %}, options: impl IntoIterator<Item = {{ name }}StartAttr>{% endif %}) -> {{ span }}<T::Span> {
 {% if def.name_variants %}
 {% set fixed = (def.required | length) + def.name_field_capacity %}
 {% if def.optional %}
@@ -261,17 +316,9 @@ pub fn {{ h.signal_fn('start', def.qualified) }}<T: ::opentelemetry::trace::Trac
         }
 {% endfor %}
     };
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::{{ def.kind | pascal_case }})
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
 {% elif def.name_templates %}
     let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [{% for req in def.required %}{{ h.attr_kv(req, h.ident(req.attr_param)) }}{% if not loop.last %}, {% endif %}{% endfor %}].into_iter(){% if def.optional %}.chain(options.into_iter().map(::opentelemetry::KeyValue::from)){% endif %}.collect();
     let name = {{ name_select(def.name_templates, def.name_fallback) }};
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::{{ def.kind | pascal_case }})
-        .with_attributes(attributes)
-        .start_with_context(tracer.inner(), context);
 {% else %}
 {% if def.name_derived %}
     let name = {{ h.literal(def.name_fallback) }};
@@ -279,11 +326,11 @@ pub fn {{ h.signal_fn('start', def.qualified) }}<T: ::opentelemetry::trace::Trac
     let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed({{ span }}::NAME) } else { name.0 };
 {% endif %}
     let attributes: [::opentelemetry::KeyValue; {{ def.required | length }}] = [{% for req in def.required %}{{ h.attr_kv(req, h.ident(req.attr_param)) }}{% if not loop.last %}, {% endif %}{% endfor %}];
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::{{ def.kind | pascal_case }})
-        .with_attributes(attributes{% if def.optional %}.into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from)){% endif %})
-        .start_with_context(tracer.inner(), context);
+{% if def.optional %}
+    let attributes = attributes.into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from));
 {% endif %}
+{% endif %}
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::{{ def.kind | pascal_case }}, attributes);
     {{ span }} { span }
 }
 {% endfor %}

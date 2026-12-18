@@ -1,0 +1,6 @@
+file_format: definition/2
+events:
+  - name: probe.tick
+    requirement_level: recommended
+    stability: stable
+    brief: The probe ticked.

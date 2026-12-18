@@ -1,5 +1,5 @@
 use generated_semconv::{attribute, trace, tracer, SCHEMA_URL};
-use opentelemetry::trace::TraceContextExt;
+use opentelemetry::trace::{noop::NoopTracerProvider, TraceContextExt};
 use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
 
 #[test]
@@ -159,7 +159,18 @@ fn derived_names_refinements_parent_context_and_late_attributes() {
     for name in ["myapp.name.static", "explicit static", "owned dynamic"] {
         assert!(spans.iter().any(|span| span.name == name));
     }
-    let mut noop = trace::MyappTaskRun::default();
+}
+
+#[test]
+fn explicit_noop_tracer_starts_non_recording_spans() {
+    let tracer = tracer::Tracer::new(&NoopTracerProvider::new(), Default::default());
+    let mut noop = trace::start_myapp_task_run(
+        &opentelemetry::Context::new(),
+        &tracer,
+        trace::MyappTaskRunName::ByState,
+        attribute::MyappTaskState::Done,
+        [],
+    );
     assert!(!noop.is_recording());
     noop.end();
 }

@@ -1,0 +1,13 @@
+params:
+  public_metrics:
+    - auth.attempts
+    - myapp.queue.depth
+    - myapp.task.active
+    - myapp.task.duration
+    - myapp.task.float.active
+    - myapp.task.float.depth
+    - myapp.task.float.started
+    - myapp.task.payload
+    - myapp.task.retry.duration
+    - myapp.task.started
+    - worker.task.duration

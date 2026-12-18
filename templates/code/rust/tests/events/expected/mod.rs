@@ -5,4 +5,5 @@ pub mod attribute;
 pub mod scope;
 pub mod options;
 pub mod logger;
+#[allow(dead_code)]
 pub mod event;

@@ -5,6 +5,7 @@
 {{ [attr.brief, attr.note] | select | join("\n\n") | comment | indent(0) }}
 {{ ("#[deprecated(note = " ~ attr.deprecated_literal ~ ")]\n") if attr.deprecated_literal else "" }}#[derive(Debug, Clone, PartialEq{% if attr.type is mapping or attr.value_type in ["int", "double", "boolean"] %}, Copy{% endif %})]
 {% if attr.type is mapping %}
+#[repr(Rust)]
 pub enum {{ attr.name }} {
 {% for member in attr.type.members %}
 {% set member_doc = [member.brief, member.note] | select | join("\n\n") %}
@@ -15,6 +16,7 @@ pub enum {{ attr.name }} {
 {% endfor %}
 }
 {% else %}
+#[repr(transparent)]
 pub struct {{ attr.name }}({{ rust_type }});
 {% endif %}
 

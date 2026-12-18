@@ -1,0 +1,51 @@
+file_format: definition/2
+attributes:
+  - key: acme.worker.id
+    type: string
+    stability: stable
+    brief: Identifier of the worker.
+    examples: ["worker-1"]
+events:
+  - name: acme.probe.tick
+    requirement_level: recommended
+    stability: stable
+    brief: The probe ticked.
+event_refinements:
+  - id: acme.worker.tick
+    ref: acme.probe.tick
+    brief: A worker received a tick.
+    attributes:
+      - ref: acme.worker.id
+        requirement_level: required
+metrics:
+  - name: acme.probe.count
+    requirement_level: recommended
+    instrument: counter
+    unit: "{tick}"
+    stability: stable
+    brief: Number of ticks.
+    annotations:
+      code_generation:
+        metric_value_type: int
+metric_refinements:
+  - id: acme.worker.count
+    ref: acme.probe.count
+    stability: stable
+    brief: Number of ticks received by a worker.
+    attributes:
+      - ref: acme.worker.id
+        requirement_level: required
+spans:
+  - type: acme.probe.run
+    kind: internal
+    requirement_level: recommended
+    stability: stable
+    brief: Running a probe.
+    name:
+      note: "`run`"
+span_refinements:
+  - id: acme.worker.run
+    ref: acme.probe.run
+    attributes:
+      - ref: acme.worker.id
+        requirement_level: required

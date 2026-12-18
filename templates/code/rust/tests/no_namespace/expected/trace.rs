@@ -1,6 +1,47 @@
 #![allow(deprecated)]
-use ::opentelemetry::trace::{TraceContextExt as _, Tracer as _};
+use ::opentelemetry::trace::TraceContextExt as _;
 
+pub mod active {
+    use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
+    use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
+
+    #[repr(transparent)]
+    pub struct ActiveSpan<A> {
+        context: Context,
+        attributes: PhantomData<fn() -> A>,
+    }
+
+    impl<A> ActiveSpan<A> {
+        pub fn set_status(&self, status: ::opentelemetry::trace::Status) {
+            self.context.span().set_status(status);
+        }
+
+        pub fn record_error(&self, error: &dyn ::std::error::Error) {
+            self.context.span().record_error(error);
+        }
+    }
+
+    impl<A: Into<KeyValue>> ActiveSpan<A> {
+        pub fn set_attributes(&self, attributes: impl IntoIterator<Item = A>) {
+            for attribute in attributes {
+                self.context.span().set_attribute(attribute.into());
+            }
+        }
+    }
+
+    impl<A> Drop for ActiveSpan<A> {
+        fn drop(&mut self) {
+            self.context.span().end();
+        }
+    }
+
+    pub(super) fn run<A, R>(context: Context, operation: impl AsyncFnOnce(&ActiveSpan<A>) -> R) -> impl Future<Output = R> {
+        let active = ActiveSpan { context: context.clone(), attributes: PhantomData };
+        async move { operation(&active).await }.with_context(context)
+    }
+}
+
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum HeartbeatStartAttr {
     Source(super::attribute::HeartbeatSource),
@@ -13,6 +54,7 @@ impl From<HeartbeatStartAttr> for ::opentelemetry::KeyValue {
         }
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum HeartbeatAttr {
     Source(super::attribute::HeartbeatSource),
@@ -25,6 +67,13 @@ impl From<HeartbeatAttr> for HeartbeatStartAttr {
         }
     }
 }
+
+impl From<HeartbeatAttr> for ::opentelemetry::KeyValue {
+    fn from(value: HeartbeatAttr) -> Self {
+        HeartbeatStartAttr::from(value).into()
+    }
+}
+#[repr(transparent)]
 #[derive(Clone, Debug, Default)]
 pub struct HeartbeatName(::std::borrow::Cow<'static, str>);
 
@@ -40,11 +89,20 @@ impl From<::std::borrow::Cow<'static, str>> for HeartbeatName {
     fn from(value: ::std::borrow::Cow<'static, str>) -> Self { Self(value) }
 }
 /// A periodic liveness signal.
-pub struct Heartbeat<S: ::opentelemetry::trace::Span = ::opentelemetry::trace::noop::NoopSpan> {
+#[repr(transparent)]
+pub struct Heartbeat<S> {
     span: S,
 }
 
 impl<S: ::opentelemetry::trace::Span> Heartbeat<S> {
+    /// Run with this span current on every poll and end it on completion or cancellation.
+    pub fn in_scope<F, R>(self, parent: &::opentelemetry::Context, operation: F) -> impl ::std::future::Future<Output = R> + use<S, F, R>
+    where
+        S: Send + Sync + 'static,
+        F: ::std::ops::AsyncFnOnce(&active::ActiveSpan<HeartbeatAttr>) -> R,
+    {
+        active::run(self.into_context(parent), operation)
+    }
     pub fn into_context(self, parent: &::opentelemetry::Context) -> ::opentelemetry::Context
     where S: Send + Sync + 'static,
     {
@@ -74,22 +132,14 @@ impl<S: ::opentelemetry::trace::Span> Heartbeat<S> {
     }
 }
 
-impl Heartbeat {
+impl Heartbeat<()> {
     pub const NAME: &'static str = "heartbeat";
 }
 
-impl Default for Heartbeat {
-    fn default() -> Self {
-        Self { span: super::tracer::Tracer::default().inner().start(Self::NAME) }
-    }
-}
-
-pub fn r#start_heartbeat<T: ::opentelemetry::trace::Tracer>(context: &::opentelemetry::Context, tracer: &super::tracer::Tracer<T>, name: HeartbeatName, r#heartbeat_sequence: super::attribute::HeartbeatSequence, options: impl IntoIterator<Item = HeartbeatStartAttr>) -> Heartbeat<T::Span> {
+pub fn r#start_heartbeat<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: HeartbeatName, r#heartbeat_sequence: super::attribute::HeartbeatSequence, options: impl IntoIterator<Item = HeartbeatStartAttr>) -> Heartbeat<T::Span> {
     let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed(Heartbeat::NAME) } else { name.0 };
     let attributes: [::opentelemetry::KeyValue; 1] = [::opentelemetry::KeyValue::from(r#heartbeat_sequence)];
-    let span = tracer.inner().span_builder(name)
-        .with_kind(::opentelemetry::trace::SpanKind::Internal)
-        .with_attributes(attributes.into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from)))
-        .start_with_context(tracer.inner(), context);
+    let attributes = attributes.into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from));
+    let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     Heartbeat { span }
 }
