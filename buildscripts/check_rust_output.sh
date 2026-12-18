@@ -92,10 +92,7 @@ EOF
 
   if [[ "${test_name}" == params ]]; then
     cat >>"${crate_dir}/Cargo.toml" <<EOF
-opentelemetry-appender-tracing = "=${OTEL_RUST_VERSION}"
 tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread"] }
-tracing = "=0.1.44"
-tracing-subscriber = "=0.3.23"
 EOF
   fi
 

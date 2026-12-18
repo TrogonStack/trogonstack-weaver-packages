@@ -28,7 +28,7 @@ pub fn r#emit_myapp_task_errored<L: ::opentelemetry::logs::Logger>(context: &::o
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(MyappTaskErrored::NAME)) { return; }
+    if !logger.event_enabled(severity, MyappTaskErrored::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(MyappTaskErrored::NAME);

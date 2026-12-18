@@ -29,7 +29,7 @@ pub fn r#emit_probe_recorded<L: ::opentelemetry::logs::Logger>(context: &::opent
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(ProbeRecorded::NAME)) { return; }
+    if !logger.event_enabled(severity, ProbeRecorded::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(ProbeRecorded::NAME);

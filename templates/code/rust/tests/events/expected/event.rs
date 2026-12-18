@@ -39,7 +39,7 @@ pub fn r#emit_myapp_task_finished<L: ::opentelemetry::logs::Logger>(context: &::
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(MyappTaskFinished::NAME)) { return; }
+    if !logger.event_enabled(severity, MyappTaskFinished::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(MyappTaskFinished::NAME);
@@ -90,7 +90,7 @@ pub fn r#emit_myapp_task_retried<L: ::opentelemetry::logs::Logger>(context: &::o
             MyappTaskRetriedOption::Timestamp(value) => timestamp = Some(value),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(MyappTaskRetried::NAME)) { return; }
+    if !logger.event_enabled(severity, MyappTaskRetried::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(MyappTaskRetried::NAME);
@@ -126,7 +126,7 @@ pub fn r#emit_worker_host_started<L: ::opentelemetry::logs::Logger>(context: &::
             WorkerHostStartedOption::Timestamp(value) => timestamp = Some(value),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(WorkerHostStarted::NAME)) { return; }
+    if !logger.event_enabled(severity, WorkerHostStarted::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(WorkerHostStarted::NAME);
@@ -173,7 +173,7 @@ pub fn r#emit_worker_task_finished<L: ::opentelemetry::logs::Logger>(context: &:
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(WorkerTaskFinished::NAME)) { return; }
+    if !logger.event_enabled(severity, WorkerTaskFinished::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(WorkerTaskFinished::NAME);

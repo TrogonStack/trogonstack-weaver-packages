@@ -124,12 +124,29 @@ impl opentelemetry::logs::Logger for DisabledLogger {
         panic!("disabled events must not emit a record")
     }
     fn event_enabled(&self, severity: Severity, target: &str, name: Option<&str>) -> bool {
-        assert_eq!(severity, Severity::Error);
+        assert_eq!(
+            severity,
+            Severity::Error,
+            "filtered events must not reach the provider"
+        );
         assert_eq!(target, "");
         assert_eq!(name, Some("myapp.task.finished"));
         false
     }
 }
+
+#[test]
+fn minimum_severity_skips_provider_lookup_and_record_creation() {
+    let logger = logger::Logger::new(&DisabledProvider, InstrumentationOptions::default())
+        .with_minimum_severity(Severity::Info);
+    event::emit_myapp_task_finished(
+        &opentelemetry::Context::new(),
+        &logger,
+        attribute::MyappTaskState::Done,
+        [event::MyappTaskFinishedOption::Severity(Severity::Debug)],
+    );
+}
+
 #[test]
 fn disabled_events_are_checked_before_record_creation() {
     event::emit_myapp_task_finished(

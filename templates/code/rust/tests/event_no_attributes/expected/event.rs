@@ -25,7 +25,7 @@ pub fn r#emit_probe_tick<L: ::opentelemetry::logs::Logger>(context: &::opentelem
             ProbeTickOption::Timestamp(value) => timestamp = Some(value),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(ProbeTick::NAME)) { return; }
+    if !logger.event_enabled(severity, ProbeTick::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(ProbeTick::NAME);

@@ -6,15 +6,12 @@ use opentelemetry::{
     context::FutureExt,
     logs::{AnyValue, Severity},
     trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState},
-    Context,
+    Context, Key,
 };
-use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_sdk::{
     logs::{InMemoryLogExporter, SdkLoggerProvider},
     trace::{InMemorySpanExporter, SdkTracerProvider},
 };
-use tracing::instrument::WithSubscriber;
-use tracing_subscriber::layer::SubscriberExt;
 
 async fn issue_invoice<T, L>(
     parent: &Context,
@@ -38,13 +35,18 @@ where
             let current = Context::current();
             amount.record(12.5, invoice.clone(), []);
             event::emit_billing_invoice_issued(&current, &logger, invoice.clone(), []);
-            tracing::warn!("invoice delivery delayed");
+            event::emit_billing_invoice_delivery_delayed(
+                &current,
+                &logger,
+                invoice.clone(),
+                [event::BillingInvoiceDeliveryDelayedOption::Severity(
+                    Severity::Debug,
+                )],
+            );
             let span = current.span();
             (invoice, span.span_context().clone(), span.is_recording())
         };
-        tokio::spawn(task.with_current_context().with_current_subscriber())
-            .await
-            .unwrap()
+        tokio::spawn(task.with_current_context()).await.unwrap()
     })
     .await
 }
@@ -72,7 +74,14 @@ async fn default_handles_preserve_remote_context_without_recording() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn spawned_diagnostics_and_events_share_the_invoice_span_without_a_span_bridge() {
+async fn configured_severity_controls_registered_diagnostics() {
+    let issued = ("acme.billing.invoice.issued", Severity::Info);
+    let delayed = ("acme.billing.invoice.delivery_delayed", Severity::Debug);
+    assert_invoice_logs(Severity::Info, &[issued]).await;
+    assert_invoice_logs(Severity::Debug, &[issued, delayed]).await;
+}
+
+async fn assert_invoice_logs(minimum: Severity, expected: &[(&str, Severity)]) {
     let spans = InMemorySpanExporter::default();
     let logs = InMemoryLogExporter::default();
     let traces = SdkTracerProvider::builder()
@@ -82,13 +91,10 @@ async fn spawned_diagnostics_and_events_share_the_invoice_span_without_a_span_br
         .with_simple_exporter(logs.clone())
         .build();
     let tracer = Tracer::new(&traces, Default::default());
-    let logger = Logger::new(&records, Default::default());
-    let subscriber = tracing_subscriber::registry().with(OpenTelemetryTracingBridge::new(&records));
+    let logger = Logger::new(&records, Default::default()).with_minimum_severity(minimum);
     let parent = Context::new();
     let (invoice, context, recording) =
-        issue_invoice(&parent, &tracer, &logger, BillingInvoiceAmount::default())
-            .with_subscriber(subscriber)
-            .await;
+        issue_invoice(&parent, &tracer, &logger, BillingInvoiceAmount::default()).await;
     assert_eq!(invoice.as_ref(), "invoice-1");
     assert!(recording);
 
@@ -101,17 +107,15 @@ async fn spawned_diagnostics_and_events_share_the_invoice_span_without_a_span_br
     assert_eq!(span.name, "invoice invoice-1");
     assert!(span.events.is_empty());
     let emitted = logs.get_emitted_logs().unwrap();
-    assert_eq!(emitted.len(), 2);
-    assert_eq!(
-        emitted[0].record.event_name(),
-        Some(event::BillingInvoiceIssued::NAME)
-    );
-    assert_eq!(emitted[1].record.severity_number(), Some(Severity::Warn));
-    assert_eq!(
-        emitted[1].record.body(),
-        Some(&AnyValue::from("invoice delivery delayed"))
-    );
-    for log in emitted {
+    assert_eq!(emitted.len(), expected.len());
+    for (log, &(name, severity)) in emitted.into_iter().zip(expected) {
+        assert_eq!(log.record.event_name(), Some(name));
+        assert_eq!(log.record.severity_number(), Some(severity));
+        assert!(log.record.body().is_none());
+        assert!(log.record.attributes_iter().eq(&[(
+            Key::new("acme.billing.invoice.id"),
+            AnyValue::from("invoice-1"),
+        )]));
         let context = log.record.trace_context().unwrap();
         assert_eq!(context.trace_id, span.span_context.trace_id());
         assert_eq!(context.span_id, span.span_context.span_id());

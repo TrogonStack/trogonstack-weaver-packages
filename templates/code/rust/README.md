@@ -336,9 +336,35 @@ the sampler inputs and both exported timestamps.
 
 Emitters produce log records with the event name and no body. Required
 attributes are typed parameters. Options accept declared attributes, severity,
-and timestamp. Severity defaults to Info. The emitter checks whether the logger
-accepts the event, sets the observed timestamp, and copies a valid trace context
-from the supplied `Context`.
+and timestamp. Event severity defaults to Info. The emitter sets the observed
+timestamp and copies a valid trace context from the supplied `Context`.
+
+Define diagnostics as registry events, including those used only during an
+investigation. Set the minimum severity when constructing the logger. The
+[invoice operation](tests/params/tests/operation.rs) runs the same calls
+with different thresholds.
+
+```rust
+use opentelemetry::{logs::Severity, Context};
+use semconv::{attribute::BillingInvoiceId, event, logger::Logger};
+
+let logger = Logger::new(&provider, Default::default())
+    .with_minimum_severity(Severity::Info);
+event::emit_billing_invoice_delivery_delayed(
+    &Context::current(),
+    &logger,
+    BillingInvoiceId::from("invoice-1"),
+    [event::BillingInvoiceDeliveryDelayedOption::Severity(Severity::Debug)],
+);
+```
+
+At Info the logger skips this Debug event before consulting the provider.
+At Debug it asks the underlying logger's `event_enabled` whether to create
+the record. The provider can still decline it. Both settings require a
+typed invoice ID. A logger constructed without `with_minimum_severity`
+defaults to Trace, preserving the provider's existing filtering behavior.
+An `opt_in` requirement in the registry documents intent and does not set
+the threshold.
 
 The last severity and timestamp options win. Declared attribute options remain
 typed until the enabled check succeeds, so disabled events avoid attribute

@@ -28,7 +28,7 @@ pub fn r#emit_exception<L: ::opentelemetry::logs::Logger>(context: &::openteleme
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(Exception::NAME)) { return; }
+    if !logger.event_enabled(severity, Exception::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(Exception::NAME);

@@ -29,7 +29,7 @@ pub fn r#emit_edge_upstream_failed<L: ::opentelemetry::logs::Logger>(context: &:
             attribute => attributes.push(attribute),
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some(EdgeUpstreamFailed::NAME)) { return; }
+    if !logger.event_enabled(severity, EdgeUpstreamFailed::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name(EdgeUpstreamFailed::NAME);

@@ -41,7 +41,7 @@ pub fn {{ h.signal_fn('emit', def.qualified) }}<L: ::opentelemetry::logs::Logger
 {% endif %}
         }
     }
-    if !logger.inner().event_enabled(severity, "", Some({{ name }}::NAME)) { return; }
+    if !logger.event_enabled(severity, {{ name }}::NAME) { return; }
     let _context_guard = context.clone().attach();
     let mut record = logger.inner().create_log_record();
     record.set_event_name({{ name }}::NAME);
