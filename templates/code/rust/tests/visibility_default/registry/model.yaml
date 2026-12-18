@@ -1,0 +1,24 @@
+file_format: definition/2
+events:
+  - name: probe.tick
+    requirement_level: recommended
+    stability: stable
+    brief: The probe ticked.
+metrics:
+  - name: probe.count
+    requirement_level: recommended
+    instrument: counter
+    unit: "{tick}"
+    stability: stable
+    brief: Number of ticks.
+    annotations:
+      code_generation:
+        metric_value_type: int
+spans:
+  - type: probe.run
+    kind: internal
+    requirement_level: recommended
+    stability: stable
+    brief: Running a probe.
+    name:
+      note: "`run`"

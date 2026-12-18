@@ -1,6 +1,7 @@
 #![allow(deprecated)]
+#[repr(transparent)]
 #[derive(Clone, Debug)]
-pub enum EdgeUpstreamDurationAttr {
+pub(crate) enum EdgeUpstreamDurationAttr {
     ServerPort(i64),
 }
 
@@ -14,7 +15,7 @@ impl From<EdgeUpstreamDurationAttr> for ::opentelemetry::KeyValue {
 /// Time spent waiting on an upstream server.
 #[repr(transparent)]
 #[derive(Clone)]
-pub struct EdgeUpstreamDuration {
+pub(crate) struct EdgeUpstreamDuration {
     instrument: ::opentelemetry::metrics::Histogram<f64>,
 }
 
@@ -36,6 +37,7 @@ impl EdgeUpstreamDuration {
         self.instrument.record(value, &attributes);
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskFailedAttr {
     HttpRequestMethodList(Vec<::opentelemetry::StringValue>),

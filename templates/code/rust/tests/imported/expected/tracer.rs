@@ -3,6 +3,7 @@ use ::opentelemetry::trace::{Link, SpanContext, SpanKind};
 use ::opentelemetry::{Context, KeyValue};
 use ::std::time::SystemTime;
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub struct SpanStart<'a> {
     parent: &'a Context,

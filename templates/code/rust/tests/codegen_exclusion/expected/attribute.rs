@@ -67,6 +67,7 @@ impl From<DemoKept> for ::opentelemetry::logs::AnyValue {
 
 /// Synthetic mode.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(Rust)]
 pub enum DemoMode {
     /// Included mode.
     Kept,

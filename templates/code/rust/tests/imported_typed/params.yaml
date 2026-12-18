@@ -1,3 +1,9 @@
 params:
   imported_crate_paths:
     error: upstream
+  public_metrics:
+    - myapp.task.failed
+  public_spans:
+    - myapp.task.dispatch
+  public_events:
+    - myapp.task.errored

@@ -1,3 +1,5 @@
 params:
   instrumentation_name: 'literal \b \f \u1234 quote" double\\slash'
   instrumentation_version: "controls \b \f \u0001 literal\\b quote\""
+  public_metrics:
+    - demo.literal.count

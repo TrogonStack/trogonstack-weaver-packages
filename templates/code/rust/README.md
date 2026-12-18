@@ -82,15 +82,49 @@ an invoice emitter requires the generated logger and a `BillingInvoiceId`.
 Passing a raw logger or a `BillingCurrency` in place of the ID fails to
 compile, even though both attribute types wrap strings.
 
-The single-field wrappers use `#[repr(transparent)]` so they have the same
-layout as the values they wrap. A `Logger<L>` stores just `L`. It adds no
-filter, allocation or dispatch layer. Preparing attributes and recording
-telemetry still have their usual costs.
+Every generated struct and enum declares its representation. Wrappers
+with one data field use `#[repr(transparent)]` to keep the layout of that
+field. A `Logger<L>` stores just `L`. Aggregates with several data fields,
+marker types and multi-variant enums use `#[repr(Rust)]` so Rust can choose
+their layout. Preparing attributes and recording telemetry still have
+their usual costs.
+
+### Choose which signals other crates can record
+
+**Migration.** Generate into the crate that records the signal. Event
+emitters, span starters, metric instruments and their signal-specific types
+now default to `pub(crate)`. A binary, example or integration test is a
+separate crate even when it shares the library's Cargo package.
+
+An application can still inject the library's `Logger`, `Tracer` and
+`Meter`. Expose these types and `InstrumentationOptions` through a public
+module or re-exports. Build private instruments inside the library from
+the injected meter. Attributes, entities and provider setup types retain
+their public visibility.
+
+For a signal that is intentionally part of the public API, list its exact
+registry identifier in the file passed to `--params`. For example, the
+[visibility fixture](tests/visibility/params.yaml) exports these signals.
+
+```yaml
+params:
+  vendor_prefixes: [acme]
+  public_events: [acme.worker.tick]
+  public_spans: [acme.probe.run]
+  public_metrics: [acme.worker.count]
+```
+
+Use the full event name, span type, metric name or refinement ID before
+removing vendor prefixes. Each entry exposes its associated options and
+types, including observable instruments where supported. A base signal
+and its refinements have separate entries. The containing module must
+also be reachable from outside the crate. Wildcards, unknown IDs and
+signals removed by generation filters fail generation.
 
 ### Supply the instruments at startup
 
 Build each provider once in the application and pass the generated handles
-or instruments into library constructors. The generated code never reads
+into library constructors. The generated code never reads
 OpenTelemetry globals. The constructors accept unsized providers, including
 `&dyn MeterProvider`.
 
@@ -364,8 +398,8 @@ and timestamp. Event severity defaults to Info. The emitter sets the observed
 timestamp and copies a valid trace context from the supplied `Context`.
 
 Define diagnostics as registry events, including those used only during an
-investigation. The application configures filtering on its OpenTelemetry
-provider and passes a typed logger to the worker.
+investigation. The application builds a typed logger from its OpenTelemetry
+provider and passes it to the worker.
 
 ```rust
 use semconv::{logger::Logger, options::InstrumentationOptions};
@@ -402,10 +436,10 @@ impl<L: opentelemetry::logs::Logger> Worker<L> {
 
 The emitter calls the underlying OpenTelemetry logger's `event_enabled`
 with the severity and registered name before creating a record. The
-[invoice operation](tests/params/tests/operation.rs) configures an
-application-owned SDK processor that accepts this event at Debug and
-skips it at Info. The generated logger has no threshold setting. An
-`opt_in` requirement in the registry documents intent and sets no filter.
+[invoice operation](tests/params/tests/operation.rs) sends both Info and
+Debug events to the SDK exporter. An OpenTelemetry Collector can select
+which records to forward. The generated logger has no threshold setting.
+An `opt_in` requirement in the registry documents intent and sets no filter.
 
 The last severity and timestamp options win. Declared attribute options remain
 typed until the enabled check succeeds, so disabled events avoid attribute
@@ -493,6 +527,9 @@ const DURATION: &str = metric::MyappTaskDuration::NAME;
 | `instrumentation_name`         | `generated-semconv`         | Name baked into every generated instrumentation scope.                    |
 | `instrumentation_version`      | `""`                        | Version baked into generated scopes; empty omits SDK version metadata.    |
 | `vendor_prefixes`              | `[]`                        | Leading vendor segments removed when deriving namespaces and identifiers. |
+| `public_events`                | `[]`                        | Event names or refinement IDs callable from other crates.                 |
+| `public_spans`                 | `[]`                        | Span types or refinement IDs callable from other crates.                  |
+| `public_metrics`               | `[]`                        | Metric names or refinement IDs usable from other crates.                  |
 | `exclude_deprecated`           | `false`                     | Exclude deprecated conventions and enum members.                          |
 | `stable_only`                  | `false`                     | Include only stable conventions and enum members.                         |
 | `imported_crate_paths`         | `{}`                        | Namespace to Rust path for a separately generated dependency.             |
@@ -532,7 +569,10 @@ mise run weaver:test:rust
 The Rust check formats generated fixture code in temporary crates, checks each
 library without an SDK dependency, runs consumer and documentation tests,
 verifies compile-fail examples, and runs Clippy with
-warnings denied. Snapshot checks compare the original Weaver output.
+warnings denied. It also checks for a representation on every generated
+struct and enum. The visibility fixtures exercise calls from the defining
+crate and from external consumers. Snapshot checks compare the original
+Weaver output.
 The allocation fixture runs in release mode with a thread-local counting
 allocator and custom providers that do not allocate while recording. It checks
 generated buffer costs separately from SDK storage costs and verifies duplicate

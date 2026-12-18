@@ -4,5 +4,7 @@ pub mod attribute;
 
 pub mod scope;
 pub mod options;
+#[allow(dead_code)]
 pub mod meter;
+#[allow(dead_code)]
 pub mod metric;

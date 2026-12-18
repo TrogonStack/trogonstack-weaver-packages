@@ -156,6 +156,7 @@ impl MyappTaskActiveObservable {
         Self { _instrument: instrument }
     }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskDurationAttr {
     /// Opt-in: the convention records it only when a user asks for it.
@@ -378,6 +379,7 @@ impl MyappTaskPayload {
         self.instrument.record(value, &attributes);
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskRetryDurationAttr {
     /// Opt-in: the convention records it only when a user asks for it.
@@ -418,6 +420,7 @@ impl MyappTaskRetryDuration {
         self.instrument.record(value, &attributes);
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskStartedAttr {
     /// Recommended: When the scheduler assigned an id before the task started.
@@ -486,6 +489,7 @@ impl MyappTaskStartedObservable {
         Self { _instrument: instrument }
     }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum WorkerTaskDurationAttr {
     /// Opt-in: the convention records it only when a user asks for it.

@@ -5,6 +5,7 @@ pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
     use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
 
+    #[repr(transparent)]
     pub struct ActiveSpan<A> {
         context: Context,
         attributes: PhantomData<fn() -> A>,
@@ -40,6 +41,7 @@ pub mod active {
     }
 }
 
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum HeartbeatStartAttr {
     Source(super::attribute::HeartbeatSource),
@@ -52,6 +54,7 @@ impl From<HeartbeatStartAttr> for ::opentelemetry::KeyValue {
         }
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum HeartbeatAttr {
     Source(super::attribute::HeartbeatSource),

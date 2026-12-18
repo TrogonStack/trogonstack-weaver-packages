@@ -1,0 +1,1 @@
+struct `ProbeCountObserver` is private

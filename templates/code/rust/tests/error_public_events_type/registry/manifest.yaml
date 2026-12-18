@@ -1,0 +1,3 @@
+file_format: definition_manifest/2.0
+name: error_public_events_type
+schema_url: https://example.com/schemas/error_public_events_type/1.0.0

@@ -1,0 +1,5 @@
+params:
+  public_events:
+    - exception
+  public_spans:
+    - heartbeat

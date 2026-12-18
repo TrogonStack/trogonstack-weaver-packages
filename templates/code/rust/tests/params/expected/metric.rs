@@ -1,4 +1,5 @@
 #![allow(deprecated)]
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum BillingInvoiceAmountAttr {
     Currency(super::attribute::BillingCurrency),

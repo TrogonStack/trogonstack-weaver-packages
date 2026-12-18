@@ -1,4 +1,5 @@
 #![allow(deprecated)]
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum ProbeOptionalAttr {
     Optional(super::attribute::ProbeOptional),

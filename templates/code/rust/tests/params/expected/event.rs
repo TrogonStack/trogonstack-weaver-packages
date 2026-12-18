@@ -4,6 +4,7 @@ use ::opentelemetry::trace::TraceContextExt;
 
 /// Delivery of an issued invoice was delayed.
 /// Opt-in: record only when the user requests it.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct BillingInvoiceDeliveryDelayed;
 
@@ -11,6 +12,7 @@ impl BillingInvoiceDeliveryDelayed {
     pub const NAME: &'static str = "acme.billing.invoice.delivery_delayed";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum BillingInvoiceDeliveryDelayedOption {
     Severity(::opentelemetry::logs::Severity),
@@ -42,6 +44,7 @@ pub fn r#emit_billing_invoice_delivery_delayed<L: ::opentelemetry::logs::Logger>
     logger.emit(record);
 }
 /// An invoice was issued.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct BillingInvoiceIssued;
 
@@ -49,6 +52,7 @@ impl BillingInvoiceIssued {
     pub const NAME: &'static str = "acme.billing.invoice.issued";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum BillingInvoiceIssuedOption {
     Severity(::opentelemetry::logs::Severity),

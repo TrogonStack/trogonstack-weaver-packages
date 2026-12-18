@@ -274,6 +274,7 @@ impl From<MyappTaskAttempt> for ::opentelemetry::logs::AnyValue {
 
 /// Current state of the task.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(Rust)]
 pub enum MyappTaskState {
     /// The task finished.
     Done,

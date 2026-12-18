@@ -3,6 +3,7 @@ use ::opentelemetry::logs::LogRecord;
 use ::opentelemetry::trace::TraceContextExt;
 
 /// A request to an upstream server failed.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct EdgeUpstreamFailed;
 
@@ -10,6 +11,7 @@ impl EdgeUpstreamFailed {
     pub const NAME: &'static str = "edge.upstream.failed";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum EdgeUpstreamFailedOption {
     Severity(::opentelemetry::logs::Severity),

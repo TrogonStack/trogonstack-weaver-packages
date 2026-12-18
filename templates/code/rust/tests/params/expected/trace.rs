@@ -5,6 +5,7 @@ pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
     use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
 
+    #[repr(transparent)]
     pub struct ActiveSpan<A> {
         context: Context,
         attributes: PhantomData<fn() -> A>,
@@ -43,6 +44,7 @@ pub mod active {
 mod span_name {
     use ::std::fmt::Write as _;
 
+    #[repr(Rust)]
     pub(super) enum Part {
         Text(&'static str),
         Attribute(&'static str),

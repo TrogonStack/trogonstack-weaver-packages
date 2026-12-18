@@ -3,6 +3,7 @@ use ::opentelemetry::logs::LogRecord;
 use ::opentelemetry::trace::TraceContextExt;
 
 /// A task failed with an error.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct MyappTaskErrored;
 
@@ -10,6 +11,7 @@ impl MyappTaskErrored {
     pub const NAME: &'static str = "myapp.task.errored";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskErroredOption {
     Severity(::opentelemetry::logs::Severity),

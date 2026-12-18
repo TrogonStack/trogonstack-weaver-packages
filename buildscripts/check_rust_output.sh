@@ -29,10 +29,26 @@ for test_dir in "${PACKAGE_DIR}"/tests/*/; do
     exit 1
   fi
 
+  awk '
+    FNR == 1 { represented = 0 }
+    /^[[:space:]]*#\[repr\((transparent|Rust)\)\]/ { represented = 1; next }
+    /^[[:space:]]*(#\[|\/\/|$)/ { next }
+    /^[[:space:]]*(pub(\([^)]+\))?[[:space:]]+)?(struct|enum)[[:space:]]/ && !represented {
+      print FILENAME ":" FNR ": missing explicit repr: " $0
+      bad = 1
+    }
+    { represented = 0 }
+    END { exit bad }
+  ' "${expected}"/*.rs
+
   crate_dir="${WORK_DIR}/${test_name}"
   mkdir -p "${crate_dir}/src"
   cp -R "${expected}/." "${crate_dir}/src/"
   mv "${crate_dir}/src/mod.rs" "${crate_dir}/src/lib.rs"
+  if [[ -f "${test_dir}internal.rs" ]]; then
+    cp "${test_dir}internal.rs" "${crate_dir}/src/internal.rs"
+    printf '\n#[cfg(test)]\nmod internal;\n' >>"${crate_dir}/src/lib.rs"
+  fi
   if [[ -f "${test_dir}test.rs" ]]; then
     mkdir -p "${crate_dir}/tests"
     cp "${test_dir}test.rs" "${crate_dir}/tests/attributes.rs"

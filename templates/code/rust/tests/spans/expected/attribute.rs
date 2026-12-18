@@ -448,6 +448,7 @@ impl From<MyappTaskId> for ::opentelemetry::logs::AnyValue {
 
 /// Current state of the task.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(Rust)]
 pub enum MyappTaskState {
     /// The task is waiting to run.
     Queued,

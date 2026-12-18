@@ -5,6 +5,7 @@ use ::opentelemetry::trace::TraceContextExt;
 /// A task reached a final state.
 ///
 /// Emitted once per task, after its last attempt.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct MyappTaskFinished;
 
@@ -12,6 +13,7 @@ impl MyappTaskFinished {
     pub const NAME: &'static str = "myapp.task.finished";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskFinishedOption {
     Severity(::opentelemetry::logs::Severity),
@@ -67,22 +69,24 @@ pub fn r#emit_myapp_task_finished<L: ::opentelemetry::logs::Logger>(context: &::
 /// A task is about to run again.
 /// Opt-in: record only when the user requests it.
 #[deprecated(note = "Read the attempt from `myapp.task.finished` instead.")]
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct MyappTaskRetried;
+pub(crate) struct MyappTaskRetried;
 
 impl MyappTaskRetried {
     pub const NAME: &'static str = "myapp.task.retried";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
-pub enum MyappTaskRetriedOption {
+pub(crate) enum MyappTaskRetriedOption {
     Severity(::opentelemetry::logs::Severity),
     Timestamp(::std::time::SystemTime),
 }
 /// A task is about to run again.
 /// Opt-in: record only when the user requests it.
 #[deprecated(note = "Read the attempt from `myapp.task.finished` instead.")]
-pub fn r#emit_myapp_task_retried<L: ::opentelemetry::logs::Logger>(context: &::opentelemetry::Context, logger: &super::logger::Logger<L>, r#myapp_task_attempt: super::attribute::MyappTaskAttempt, options: impl IntoIterator<Item = MyappTaskRetriedOption>) {
+pub(crate) fn r#emit_myapp_task_retried<L: ::opentelemetry::logs::Logger>(context: &::opentelemetry::Context, logger: &super::logger::Logger<L>, r#myapp_task_attempt: super::attribute::MyappTaskAttempt, options: impl IntoIterator<Item = MyappTaskRetriedOption>) {
     let mut severity = ::opentelemetry::logs::Severity::Info;
     let mut timestamp = None;
     for option in options {
@@ -106,20 +110,22 @@ pub fn r#emit_myapp_task_retried<L: ::opentelemetry::logs::Logger>(context: &::o
     logger.emit(record);
 }
 /// A worker host started taking tasks.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct WorkerHostStarted;
+pub(crate) struct WorkerHostStarted;
 
 impl WorkerHostStarted {
     pub const NAME: &'static str = "worker.host.started";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
-pub enum WorkerHostStartedOption {
+pub(crate) enum WorkerHostStartedOption {
     Severity(::opentelemetry::logs::Severity),
     Timestamp(::std::time::SystemTime),
 }
 /// A worker host started taking tasks.
-pub fn r#emit_worker_host_started<L: ::opentelemetry::logs::Logger>(context: &::opentelemetry::Context, logger: &super::logger::Logger<L>, options: impl IntoIterator<Item = WorkerHostStartedOption>) {
+pub(crate) fn r#emit_worker_host_started<L: ::opentelemetry::logs::Logger>(context: &::opentelemetry::Context, logger: &super::logger::Logger<L>, options: impl IntoIterator<Item = WorkerHostStartedOption>) {
     let mut severity = ::opentelemetry::logs::Severity::Info;
     let mut timestamp = None;
     for option in options {
@@ -144,6 +150,7 @@ pub fn r#emit_worker_host_started<L: ::opentelemetry::logs::Logger>(context: &::
 /// A task reached a final state on a worker.
 ///
 /// Emitted once per task, after its last attempt.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct WorkerTaskFinished;
 
@@ -151,6 +158,7 @@ impl WorkerTaskFinished {
     pub const NAME: &'static str = "worker.task.finished";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum WorkerTaskFinishedOption {
     Severity(::opentelemetry::logs::Severity),

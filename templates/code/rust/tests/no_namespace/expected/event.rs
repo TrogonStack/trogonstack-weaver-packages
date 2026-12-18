@@ -3,6 +3,7 @@ use ::opentelemetry::logs::LogRecord;
 use ::opentelemetry::trace::TraceContextExt;
 
 /// A noteworthy exception occurred.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Exception;
 
@@ -10,6 +11,7 @@ impl Exception {
     pub const NAME: &'static str = "exception";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum ExceptionOption {
     Severity(::opentelemetry::logs::Severity),

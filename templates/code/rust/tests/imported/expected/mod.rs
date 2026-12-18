@@ -8,5 +8,6 @@ pub mod meter;
 pub mod tracer;
 pub mod logger;
 pub mod event;
+#[allow(dead_code)]
 pub mod metric;
 pub mod trace;

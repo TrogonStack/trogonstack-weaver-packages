@@ -1,3 +1,4 @@
+#[repr(transparent)]
 #[derive(Clone, Debug, Default)]
 pub struct Scope {
     pub attributes: Vec<::opentelemetry::KeyValue>,

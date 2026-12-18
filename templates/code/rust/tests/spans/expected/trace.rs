@@ -5,6 +5,7 @@ pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
     use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
 
+    #[repr(transparent)]
     pub struct ActiveSpan<A> {
         context: Context,
         attributes: PhantomData<fn() -> A>,
@@ -43,6 +44,7 @@ pub mod active {
 mod span_name {
     use ::std::fmt::Write as _;
 
+    #[repr(Rust)]
     pub(super) enum Part {
         Text(&'static str),
         Attribute(&'static str),
@@ -472,7 +474,7 @@ pub fn r#start_myapp_name_unicode<'a, T: ::opentelemetry::trace::Tracer>(context
 }
 #[repr(transparent)]
 #[derive(Clone, Debug, Default)]
-pub struct MyappQueueDrainName(::std::borrow::Cow<'static, str>);
+pub(crate) struct MyappQueueDrainName(::std::borrow::Cow<'static, str>);
 
 impl From<&'static str> for MyappQueueDrainName {
     fn from(value: &'static str) -> Self { Self(::std::borrow::Cow::Borrowed(value)) }
@@ -489,7 +491,7 @@ impl From<::std::borrow::Cow<'static, str>> for MyappQueueDrainName {
 /// Opt-in: record only when the user requests it.
 #[deprecated(note = "Drain queues by dispatching their tasks instead.")]
 #[repr(transparent)]
-pub struct MyappQueueDrain<S> {
+pub(crate) struct MyappQueueDrain<S> {
     span: S,
 }
 
@@ -532,12 +534,13 @@ impl MyappQueueDrain<()> {
     pub const NAME: &'static str = "myapp.queue.drain";
 }
 #[deprecated(note = "Drain queues by dispatching their tasks instead.")]
-pub fn r#start_myapp_queue_drain<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappQueueDrainName) -> MyappQueueDrain<T::Span> {
+pub(crate) fn r#start_myapp_queue_drain<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappQueueDrainName) -> MyappQueueDrain<T::Span> {
     let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed(MyappQueueDrain::NAME) } else { name.0 };
     let attributes: [::opentelemetry::KeyValue; 0] = [];
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Consumer, attributes);
     MyappQueueDrain { span }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskDispatchStartAttr {
     /// Recommended: When the task came from a named queue.
@@ -556,6 +559,7 @@ impl From<MyappTaskDispatchStartAttr> for ::opentelemetry::KeyValue {
         }
     }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskDispatchAttr {
     QueueName(super::attribute::MyappQueueName),
@@ -577,6 +581,7 @@ impl From<MyappTaskDispatchAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// The name template a `myapp.task.dispatch` span starts with.
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskDispatchName {
     /// `dispatch {worker.host.name}:{worker.host.port}`
@@ -650,6 +655,7 @@ pub fn r#start_myapp_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(contex
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Client, attributes);
     MyappTaskDispatch { span }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskRetryStartAttr {
     TaskAttempt(super::attribute::MyappTaskAttempt),
@@ -666,6 +672,7 @@ impl From<MyappTaskRetryStartAttr> for ::opentelemetry::KeyValue {
         }
     }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskRetryAttr {
     TaskAttempt(super::attribute::MyappTaskAttempt),
@@ -689,6 +696,7 @@ impl From<MyappTaskRetryAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// The name template a `myapp.task.retry` span starts with.
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskRetryName {
     /// `retry {worker.host.name}:{worker.host.port}`
@@ -772,6 +780,7 @@ pub fn r#start_myapp_task_retry<'a, T: ::opentelemetry::trace::Tracer>(context: 
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappTaskRetry { span }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskRunStartAttr {
     QueueName(super::attribute::MyappQueueName),
@@ -786,6 +795,7 @@ impl From<MyappTaskRunStartAttr> for ::opentelemetry::KeyValue {
         }
     }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskRunAttr {
     QueueName(super::attribute::MyappQueueName),
@@ -807,6 +817,7 @@ impl From<MyappTaskRunAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// The name template a `myapp.task.run` span starts with.
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum MyappTaskRunName {
     /// `run {myapp.task.id}`
@@ -883,6 +894,7 @@ pub fn r#start_myapp_task_run<'a, T: ::opentelemetry::trace::Tracer>(context: im
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappTaskRun { span }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum WorkerTaskDispatchStartAttr {
     /// Recommended: When the task came from a named queue.
@@ -898,6 +910,7 @@ impl From<WorkerTaskDispatchStartAttr> for ::opentelemetry::KeyValue {
         }
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum WorkerTaskDispatchAttr {
     QueueName(super::attribute::MyappQueueName),
@@ -917,6 +930,7 @@ impl From<WorkerTaskDispatchAttr> for ::opentelemetry::KeyValue {
     }
 }
 /// The name template a `worker.task.dispatch` span starts with.
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum WorkerTaskDispatchName {
     /// `dispatch {worker.host.name}:{worker.host.port}`

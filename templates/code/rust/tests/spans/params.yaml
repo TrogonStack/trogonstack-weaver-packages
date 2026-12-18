@@ -1,0 +1,13 @@
+params:
+  public_spans:
+    - myapp.name.apostrophe
+    - myapp.name.arrays
+    - myapp.name.backslash
+    - myapp.name.control
+    - myapp.name.float
+    - myapp.name.static
+    - myapp.name.unicode
+    - myapp.task.dispatch
+    - myapp.task.retry
+    - myapp.task.run
+    - worker.task.dispatch

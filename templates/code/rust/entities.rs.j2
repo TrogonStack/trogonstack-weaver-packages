@@ -10,6 +10,7 @@
 {% for def in ctx.entities %}
 {%- set name = s.exported(def.qualified) %}
 {% if def.optional %}
+#[repr({{ "transparent" if def.optional | length == 1 else "Rust" }})]
 #[derive(Clone, Debug)]
 pub enum {{ name }}Attr {
 {% for opt in def.optional %}
@@ -35,6 +36,7 @@ impl From<{{ name }}Attr> for ::opentelemetry::KeyValue {
 {{ def.description_doc | comment if def.description_doc else '' }}
 {% if def.refines %}{{ ("Refines `" ~ def.refines ~ "`.") | comment }}{% endif %}
 {{ s.deprecated(def) }}
+#[repr({{ "transparent" if def.required | length + (1 if def.optional else 0) == 1 else "Rust" }})]
 #[derive(Clone, Debug{% if not def.required %}, Default{% endif %})]
 pub struct {{ name }} {
 {% for req in def.required %}

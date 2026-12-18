@@ -5,6 +5,7 @@ pub mod active {
     use ::opentelemetry::{context::FutureExt as _, trace::TraceContextExt as _, Context, KeyValue};
     use ::std::{future::Future, marker::PhantomData, ops::AsyncFnOnce};
 
+    #[repr(transparent)]
     pub struct ActiveSpan<A> {
         context: Context,
         attributes: PhantomData<fn() -> A>,
@@ -43,6 +44,7 @@ pub mod active {
 mod span_name {
     use ::std::fmt::Write as _;
 
+    #[repr(Rust)]
     pub(super) enum Part {
         Text(&'static str),
         Attribute(&'static str),
@@ -149,6 +151,7 @@ pub fn r#start_edge_upstream_methods<'a, T: ::opentelemetry::trace::Tracer>(cont
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Client, attributes);
     EdgeUpstreamMethods { span }
 }
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum EdgeUpstreamRequestStartAttr {
     /// Conditionally required: If the request failed.
@@ -164,6 +167,7 @@ impl From<EdgeUpstreamRequestStartAttr> for ::opentelemetry::KeyValue {
         }
     }
 }
+#[repr(transparent)]
 #[derive(Clone, Debug)]
 pub enum EdgeUpstreamRequestAttr {
     HttpRequestMethodList(Vec<::opentelemetry::StringValue>),

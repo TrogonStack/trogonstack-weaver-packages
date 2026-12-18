@@ -2,14 +2,16 @@
 #![allow(deprecated)]
 {% import "signal_helpers.j2" as h %}
 {% for def in ctx.metrics %}
+{% set visibility = "pub" if def.name in params.public_metrics else "pub(crate)" %}
 {% set suffix = def.instrument | map_text("metric_instrument") %}
 {% set name = h.exported(def.qualified) %}
 {% set method = 'add' if def.instrument in ['counter','updowncounter'] else 'record' %}
 {% set value_type = 'f64' if def.annotations.code_generation.metric_value_type == 'double' else ('i64' if def.instrument in ['updowncounter','gauge'] else 'u64') %}
 {% set builder = value_type ~ '_' ~ ('up_down_counter' if def.instrument == 'updowncounter' else def.instrument) %}
 {% if def.optional %}
+#[repr({{ "transparent" if def.optional | length == 1 else "Rust" }})]
 #[derive(Clone, Debug)]
-pub enum {{ name }}Attr {
+{{ visibility }} enum {{ name }}Attr {
 {% for opt in def.optional %}
 {% if opt.requirement_doc %}
     {{ opt.requirement_doc | comment | indent(4) }}
@@ -31,7 +33,7 @@ impl From<{{ name }}Attr> for ::opentelemetry::KeyValue {
 {{ (h.docs(def) ~ "\n" ~ h.deprecated(def)) | trim }}
 #[repr(transparent)]
 #[derive(Clone)]
-pub struct {{ name }} {
+{{ visibility }} struct {{ name }} {
     instrument: ::opentelemetry::metrics::{{ suffix }}<{{ value_type }}>,
 }
 
@@ -64,7 +66,7 @@ impl {{ name }} {
 {% if def.instrument != 'histogram' %}
 {% set observable = name ~ 'Observable' %}
 #[repr(transparent)]
-pub struct {{ name }}Observer<'a> {
+{{ visibility }} struct {{ name }}Observer<'a> {
     observer: &'a dyn ::opentelemetry::metrics::AsyncInstrument<{{ value_type }}>,
 }
 
@@ -85,7 +87,7 @@ impl {{ name }}Observer<'_> {
 {{ h.deprecated(def) }}
 #[repr(transparent)]
 #[derive(Clone)]
-pub struct {{ observable }} {
+{{ visibility }} struct {{ observable }} {
     _instrument: ::opentelemetry::metrics::Observable{{ suffix }}<{{ value_type }}>,
 }
 

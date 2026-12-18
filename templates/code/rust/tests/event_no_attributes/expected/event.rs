@@ -3,6 +3,7 @@ use ::opentelemetry::logs::LogRecord;
 use ::opentelemetry::trace::TraceContextExt;
 
 /// A synthetic tick occurred.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ProbeTick;
 
@@ -10,6 +11,7 @@ impl ProbeTick {
     pub const NAME: &'static str = "probe.tick";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum ProbeTickOption {
     Severity(::opentelemetry::logs::Severity),

@@ -185,7 +185,7 @@ def parse_rust(out: Path) -> dict[str, Metric]:
     text = (out / "metric.rs").read_text()
     metrics = {}
     for match in re.finditer(
-        r"pub struct (\w+) \{\n    instrument: [^\n]+\n\}\n\n"
+        r"pub(?:\(crate\))? struct (\w+) \{\n    instrument: [^\n]+\n\}\n\n"
         r"(?:#\[[^\n]*\]\n)*impl \1 \{\n"
         r'    pub const NAME: &\'static str = "([^"]+)";',
         text,
@@ -208,7 +208,7 @@ def parse_rust(out: Path) -> dict[str, Metric]:
                     required.add(attribute_types[attribute_type])
         optional: set[str] = set()
         enum = re.search(
-            rf"pub enum {re.escape(type_name)}Attr \{{(.*?)\n\}}", text, re.S
+            rf"pub(?:\(crate\))? enum {re.escape(type_name)}Attr \{{(.*?)\n\}}", text, re.S
         )
         if enum:
             for attribute_type in re.findall(r"super::attribute::(\w+)", enum.group(1)):

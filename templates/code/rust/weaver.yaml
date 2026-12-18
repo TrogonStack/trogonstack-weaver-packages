@@ -12,6 +12,9 @@ params:
   exclude_deprecated: false
   stable_only: false
   imported_crate_paths: {}
+  public_events: []
+  public_spans: []
+  public_metrics: []
   header_source: ""
   regenerate_command: ""
 
@@ -28,6 +31,10 @@ templates:
       def rust_literal:
         if type == "string" then explode | map([.] | implode | tojson | gsub("\\\\b"; "\\u{0008}") | gsub("\\\\f"; "\\u{000c}") | gsub("\\\\u(?<code>[0-9a-fA-F]{4})"; "\\u{\(.code)}") | .[1:-1]) | join("") | "\"" + . + "\""
         else tostring end;
+      def kept($o):
+        (. // []) | stability_filter($o) | code_generation_exclude_filter($o) | deprecated_filter($o);
+      def has_private($public):
+        if ($public | type) == "array" then (. - $public | length > 0) else true end;
       if ($instrumentation_name | type) != "string" then error("instrumentation_name must be a nonempty string")
       elif ($instrumentation_name | length) == 0 then error("instrumentation_name must be a nonempty string")
       elif ($instrumentation_version | type) != "string" then error("instrumentation_version must be a string")
@@ -37,15 +44,26 @@ templates:
         then error("the registry schema_url must name a schema version") else . end
       | {v2: true, exclude_deprecated: $exclude_deprecated, stable_only: $stable_only} as $opts
       | (semconv_grouped_metrics($opts) | map(.metrics) | add // [] | map(.name)) as $metrics
-      | (.registry.spans // [] | stability_filter($opts) | code_generation_exclude_filter($opts) | deprecated_filter($opts) | map(.type)) as $spans
-      | (.registry.entities // [] | stability_filter($opts) | code_generation_exclude_filter($opts) | deprecated_filter($opts) | map(.type)) as $entities
-      | ([($metrics + (.refinements.metrics // [] | stability_filter($opts) | code_generation_exclude_filter($opts) | deprecated_filter($opts) | map(select(.id != .name and (.name as $base | $metrics | any(. == $base))) | .id)))[] | "metric"]
-          + [($spans + (.refinements.spans // [] | stability_filter($opts) | code_generation_exclude_filter($opts) | deprecated_filter($opts) | map(select(.id != .type and (.type as $base | $spans | any(. == $base))) | .id)))[] | "trace"]
-          + [((.registry.events // [] | stability_filter($opts) | code_generation_exclude_filter($opts) | deprecated_filter($opts) | map(.name)) + (.refinements.events // [] | stability_filter($opts) | code_generation_exclude_filter($opts) | deprecated_filter($opts) | map(.id)))[] | "event"]
-          + [($entities + (.refinements.entities // [] | stability_filter($opts) | code_generation_exclude_filter($opts) | deprecated_filter($opts) | map(select(.id != .type and (.type as $base | $entities | any(. == $base))) | .id)))[] | "resource"] | unique) as $signal_modules
+      | (.registry.spans | kept($opts) | map(.type)) as $spans
+      | (.registry.events // [] | map(.name)) as $event_names
+      | ($metrics + (.refinements.metrics | kept($opts)
+          | map(select(.id != .name and (.name as $base | $metrics | any(. == $base))) | .id))) as $metric_ids
+      | ($spans + (.refinements.spans | kept($opts)
+          | map(select(.id != .type and (.type as $base | $spans | any(. == $base))) | .id))) as $span_ids
+      | ((.registry.events | kept($opts) | map(.name)) + (.refinements.events | kept($opts)
+          | map(select(.id as $id | $event_names | any(. == $id) | not) | .id))) as $event_ids
+      | ([($event_ids | select(length > 0) | "event"),
+          ($metric_ids | select(length > 0) | "metric"),
+          (.registry.entities | kept($opts) | select(length > 0) | "resource"),
+          ($span_ids | select(length > 0) | "trace")]) as $signal_modules
       | semconv_grouped_attributes($opts)
       | map(.attributes) | add // [] | map(.key | ns)
-      | {signal_modules: $signal_modules, has_metrics: ($signal_modules | any(. == "metric")), has_spans: ($signal_modules | any(. == "trace")), has_events: ($signal_modules | any(. == "event")), schema_literal: ($schema | rust_literal), has_attributes: (length > 0)}
+      | {signal_modules: $signal_modules, has_metrics: ($metric_ids | length > 0),
+         has_spans: ($span_ids | length > 0), has_events: ($event_ids | length > 0),
+         private_signals: {metric: ($metric_ids | has_private($public_metrics)),
+                           trace: ($span_ids | has_private($public_spans)),
+                           event: ($event_ids | has_private($public_events))},
+         schema_literal: ($schema | rust_literal), has_attributes: (length > 0)}
 
   - template: attributes.rs.j2
     application_mode: each
@@ -135,6 +153,11 @@ templates:
          | map({key: .name, value: [(.attributes // [])[] | select(.requirement_level == "required") | .key]})
          | from_entries) as $declared_required
       | instruments($opts)
+      | if ($public_metrics | type) != "array" or ($public_metrics | any(type != "string"))
+          then error("public_metrics must be an array of signal IDs")
+        elif ($public_metrics - map(.name) | length) > 0
+          then error("public_metrics names unknown or filtered signals: \($public_metrics - map(.name) | join(", "))")
+        else . end
       | map({instrument_name: .name, description: .brief} + .)
       | map(if (.annotations.code_generation.metric_value_type // "") as $t | ["int", "double"] | any(. == $t) | not
           then error("metric \(.name) must set code_generation.metric_value_type to int or double")
@@ -358,6 +381,11 @@ templates:
          | map({key: .id, value: [(.attributes // [])[] | .key]})
          | from_entries) as $declared
       | spans($opts)
+      | if ($public_spans | type) != "array" or ($public_spans | any(type != "string"))
+          then error("public_spans must be an array of signal IDs")
+        elif ($public_spans - map(.id) | length) > 0
+          then error("public_spans names unknown or filtered signals: \($public_spans - map(.id) | join(", "))")
+        else . end
       | map(.id as $span
             | (($declared_required[$span] // []) - [(.attributes // [])[] | .key]) as $dropped
             | if ($dropped | length) > 0
@@ -501,6 +529,11 @@ templates:
          | map({key: .id, value: [(.attributes // [])[] | select(.requirement_level == "required") | .key]})
          | from_entries) as $declared_required
       | events($opts)
+      | if ($public_events | type) != "array" or ($public_events | any(type != "string"))
+          then error("public_events must be an array of signal IDs")
+        elif ($public_events - map(.id) | length) > 0
+          then error("public_events names unknown or filtered signals: \($public_events - map(.id) | join(", "))")
+        else . end
       | map(.id as $event
             | (($declared_required[$event] // []) - [(.attributes // [])[] | .key]) as $dropped
             | if ($dropped | length) > 0

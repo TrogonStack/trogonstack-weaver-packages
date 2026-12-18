@@ -1,0 +1,4 @@
+params:
+  public_events:
+    - myapp.task.finished
+    - worker.task.finished

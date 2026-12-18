@@ -3,6 +3,7 @@ use ::opentelemetry::logs::LogRecord;
 use ::opentelemetry::trace::TraceContextExt;
 
 /// A measurement was recorded.
+#[repr(Rust)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ProbeRecorded;
 
@@ -10,6 +11,7 @@ impl ProbeRecorded {
     pub const NAME: &'static str = "probe.recorded";
 }
 
+#[repr(Rust)]
 #[derive(Clone, Debug)]
 pub enum ProbeRecordedOption {
     Severity(::opentelemetry::logs::Severity),

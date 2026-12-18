@@ -67,6 +67,7 @@ impl From<CapsHttp2STATUSApiID> for ::opentelemetry::logs::AnyValue {
 
 /// Synthetic mode.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(Rust)]
 pub enum CapsMode2STATE {
     /// Synthetic state.
     HTTP2ReadySTATE,

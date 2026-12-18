@@ -176,6 +176,7 @@ impl From<MyappHostRole> for ::opentelemetry::logs::AnyValue {
 
 /// Type of the host.
 #[derive(Debug, Clone, PartialEq, Copy)]
+#[repr(Rust)]
 pub enum MyappHostType {
     /// A physical host.
     Physical,
