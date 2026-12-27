@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.0](https://github.com/TrogonStack/trogonstack-weaver-packages/compare/trogonstack-weaver-packages@v0.6.0...trogonstack-weaver-packages@v0.7.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* require explicit span name template IDs in Go and Rust ([#92](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/92))
+* remove span event methods from generated Go and Rust spans ([#90](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/90))
+* avoid duplicate dependency enum exports in Effect TypeScript ([#88](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/88))
+
+### Features
+
+* Avoid duplicate dependency enum exports in Effect TypeScript ([#88](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/88)) ([527d805](https://github.com/TrogonStack/trogonstack-weaver-packages/commit/527d8059ab143450201b07aee6363f0c3eafa64e))
+* Generate typed spans for TypeScript and Effect ([#91](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/91)) ([b5c3d2b](https://github.com/TrogonStack/trogonstack-weaver-packages/commit/b5c3d2bad879f14d2610b47f962117e2137e7dfe))
+* Remove span event methods from generated Go and Rust spans ([#90](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/90)) ([2f92840](https://github.com/TrogonStack/trogonstack-weaver-packages/commit/2f9284049f628f4b945f4e108d6ef5912a96cc9c))
+* Require explicit span name template IDs in Go and Rust ([#92](https://github.com/TrogonStack/trogonstack-weaver-packages/issues/92)) ([a3ba6a0](https://github.com/TrogonStack/trogonstack-weaver-packages/commit/a3ba6a09053fff5433f30a3e13022b31d6a70db5))
+
 ## [0.6.0](https://github.com/TrogonStack/trogonstack-weaver-packages/compare/trogonstack-weaver-packages@v0.5.0...trogonstack-weaver-packages@v0.6.0) (2026-12-18)
 
 
