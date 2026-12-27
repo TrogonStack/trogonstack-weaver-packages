@@ -32,7 +32,7 @@ func TestNamesWriteValuesAsEmitWritesThem(t *testing.T) {
 	for _, value := range floats {
 		want := attribute.Float64Value(value).Emit()
 		if got := startedName(t, func(ctx context.Context, tracer semconvtracer.Tracer) {
-			myappspan.StartNameFloat(ctx, tracer, myappattr.NewNumberValue(value))
+			myappspan.StartNameFloatByValue(ctx, tracer, myappattr.NewNumberValue(value))
 		}); got != want {
 			t.Errorf("name from %v = %q, want %q", value, got, want)
 		}
@@ -41,7 +41,7 @@ func TestNamesWriteValuesAsEmitWritesThem(t *testing.T) {
 	for _, value := range []int{0, 7, -7, math.MaxInt64, math.MinInt64} {
 		want := "attempt " + attribute.IntValue(value).Emit()
 		if got := startedName(t, func(ctx context.Context, tracer semconvtracer.Tracer) {
-			myappspan.StartNameAttempt(ctx, tracer, myappattr.NewTaskAttempt(value))
+			myappspan.StartNameAttemptByAttempt(ctx, tracer, myappattr.NewTaskAttempt(value))
 		}); got != want {
 			t.Errorf("name from %v = %q, want %q", value, got, want)
 		}
@@ -67,7 +67,7 @@ func TestNamesWriteValuesAsEmitWritesThem(t *testing.T) {
 			attribute.Float64SliceValue(test.samples).Emit() + ":" +
 			attribute.BoolSliceValue(test.flags).Emit()
 		if got := startedName(t, func(ctx context.Context, tracer semconvtracer.Tracer) {
-			myappspan.StartNameArrays(ctx, tracer,
+			myappspan.StartNameArraysByArrays(ctx, tracer,
 				myappattr.NewArrayFlags(test.flags...),
 				myappattr.NewArrayIndices(test.indices...),
 				myappattr.NewArraySamples(test.samples...),
@@ -79,10 +79,10 @@ func TestNamesWriteValuesAsEmitWritesThem(t *testing.T) {
 	}
 }
 
-func TestNamesSkipATemplateWithAnEmptyArray(t *testing.T) {
+func TestNamesRenderEmptyArrays(t *testing.T) {
 	if got := startedName(t, func(ctx context.Context, tracer semconvtracer.Tracer) {
-		myappspan.StartNameIndices(ctx, tracer, myappattr.NewArrayIndices())
-	}); got != "myapp.name.indices" {
-		t.Fatalf("name = %q, want %q", got, "myapp.name.indices")
+		myappspan.StartNameIndicesByIndices(ctx, tracer, myappattr.NewArrayIndices())
+	}); got != "indices []" {
+		t.Fatalf("name = %q, want %q", got, "indices []")
 	}
 }

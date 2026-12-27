@@ -41,62 +41,50 @@ mod span_name {
     use ::std::fmt::Write as _;
 
     #[repr(Rust)]
-    pub(super) enum Part {
+    pub(super) enum Part<'a> {
         Text(&'static str),
-        Attribute(&'static str),
+        Attribute(&'a ::opentelemetry::Value),
     }
 
-    pub(super) fn select(attributes: &[::opentelemetry::KeyValue], fallback: &'static str, templates: &[&[Part]]) -> ::std::borrow::Cow<'static, str> {
-        for template in templates {
-            let Some(capacity) = capacity(attributes, template) else { continue };
-            let mut name = String::with_capacity(capacity);
-            for part in *template {
-                match part {
-                    Part::Text(text) => name.push_str(text),
-                    Part::Attribute(key) => {
-                        if let Some(value) = value(attributes, key) {
-                            write!(&mut name, "{value}").expect("writing a span name to String cannot fail");
-                        }
-                    }
-                }
+    pub(super) fn render(parts: &[Part<'_>]) -> ::std::borrow::Cow<'static, str> {
+        let capacity = parts.iter().map(|part| match part {
+            Part::Text(text) => text.len(),
+            Part::Attribute(value) => length(value),
+        }).sum();
+        let mut name = String::with_capacity(capacity);
+        for part in parts {
+            match part {
+                Part::Text(text) => name.push_str(text),
+                Part::Attribute(value) => write!(&mut name, "{value}").expect("writing a span name to String cannot fail"),
             }
-            return ::std::borrow::Cow::Owned(name);
         }
-        ::std::borrow::Cow::Borrowed(fallback)
+        ::std::borrow::Cow::Owned(name)
     }
 
-    fn value<'a>(attributes: &'a [::opentelemetry::KeyValue], key: &str) -> Option<&'a ::opentelemetry::Value> {
-        attributes.iter().rev().find(|attribute| attribute.key.as_str() == key).map(|attribute| &attribute.value)
-    }
-
-    fn capacity(attributes: &[::opentelemetry::KeyValue], template: &[Part]) -> Option<usize> {
-        template.iter().try_fold(0, |capacity, part| {
-            let length = match part {
-                Part::Text(text) => text.len(),
-                Part::Attribute(key) => length(value(attributes, key)?)?,
-            };
-            Some(capacity + length)
-        })
-    }
-
-    fn length(value: &::opentelemetry::Value) -> Option<usize> {
+    // Reserve space for full decimal notation, including subnormal doubles.
+    fn length(value: &::opentelemetry::Value) -> usize {
         use ::opentelemetry::{Array, Value};
         match value {
-            Value::String(text) if text.as_str().is_empty() => None,
-            Value::String(text) => Some(text.as_str().len()),
-            Value::I64(_) => Some(20),
-            Value::F64(_) => Some(328),
-            Value::Bool(_) => Some(5),
-            Value::Array(Array::String(values)) if values.is_empty() => None,
-            Value::Array(Array::String(values)) => Some(values.iter().map(|value| value.as_str().len() + 3).sum::<usize>() + 2),
-            Value::Array(Array::I64(values)) => (!values.is_empty()).then(|| values.len() * 21 + 2),
-            Value::Array(Array::F64(values)) => (!values.is_empty()).then(|| values.len() * 328 + 2),
-            Value::Array(Array::Bool(values)) => (!values.is_empty()).then(|| values.len() * 6 + 2),
-            _ => Some(0),
+            Value::String(text) => text.as_str().len(),
+            Value::I64(_) => 20,
+            Value::F64(_) => 328,
+            Value::Bool(_) => 5,
+            Value::Array(Array::String(values)) => values.iter().map(|value| value.as_str().len() + 3).sum::<usize>() + 2,
+            Value::Array(Array::I64(values)) => values.len() * 21 + 2,
+            Value::Array(Array::F64(values)) => values.len() * 328 + 2,
+            Value::Array(Array::Bool(values)) => values.len() * 6 + 2,
+            _ => 0,
         }
     }
 }
 
+/// The name template a `edge.upstream.methods` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum EdgeUpstreamMethodsName {
+    /// `{http.request.method_list}`
+    ByMethods,
+}
 /// A request named from attempted methods.
 #[repr(transparent)]
 pub struct EdgeUpstreamMethods<S> {
@@ -131,12 +119,14 @@ impl EdgeUpstreamMethods<()> {
     pub const NAME: &'static str = "edge.upstream.methods";
 }
 
-/// The span is named from the first of these templates whose attributes are all set and not empty: `{http.request.method_list}`. Otherwise it is named `edge.upstream.methods`.
-pub fn r#start_edge_upstream_methods<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#http_request_method_list: Vec<::opentelemetry::StringValue>) -> EdgeUpstreamMethods<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::new("http.request.method_list", ::opentelemetry::Value::Array(::opentelemetry::Array::String(r#http_request_method_list)))].into_iter().collect();
-    let name = span_name::select(&attributes, "edge.upstream.methods", &[
-        &[span_name::Part::Attribute("http.request.method_list")],
-    ]);
+pub fn r#start_edge_upstream_methods<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: EdgeUpstreamMethodsName, r#http_request_method_list: Vec<::opentelemetry::StringValue>) -> EdgeUpstreamMethods<T::Span> {
+    let mut attributes = ::std::vec::Vec::with_capacity(1);
+    attributes.extend([::opentelemetry::KeyValue::new("http.request.method_list", ::opentelemetry::Value::Array(::opentelemetry::Array::String(r#http_request_method_list)))]);
+    let name = match name {
+        EdgeUpstreamMethodsName::ByMethods => {
+            span_name::render(&[span_name::Part::Attribute(&attributes[0].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Client, attributes);
     EdgeUpstreamMethods { span }
 }
@@ -175,6 +165,13 @@ impl From<EdgeUpstreamRequestAttr> for ::opentelemetry::KeyValue {
         EdgeUpstreamRequestStartAttr::from(value).into()
     }
 }
+/// The name template a `edge.upstream.request` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum EdgeUpstreamRequestName {
+    /// `{server.address}:{server.port}`
+    ByServer,
+}
 /// A request to an upstream server.
 #[repr(transparent)]
 pub struct EdgeUpstreamRequest<S> {
@@ -212,12 +209,16 @@ impl EdgeUpstreamRequest<()> {
     pub const NAME: &'static str = "edge.upstream.request";
 }
 
-/// The span is named from the first of these templates whose attributes are all set and not empty: `{server.address}:{server.port}`. Otherwise it is named `edge.upstream.request`.
-pub fn r#start_edge_upstream_request<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#server_address: ::opentelemetry::StringValue, r#server_port: i64, options: impl IntoIterator<Item = EdgeUpstreamRequestStartAttr>) -> EdgeUpstreamRequest<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::new("server.address", r#server_address), ::opentelemetry::KeyValue::new("server.port", r#server_port)].into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from)).collect();
-    let name = span_name::select(&attributes, "edge.upstream.request", &[
-        &[span_name::Part::Attribute("server.address"), span_name::Part::Text(":"), span_name::Part::Attribute("server.port")],
-    ]);
+pub fn r#start_edge_upstream_request<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: EdgeUpstreamRequestName, r#server_address: ::opentelemetry::StringValue, r#server_port: i64, options: impl IntoIterator<Item = EdgeUpstreamRequestStartAttr>) -> EdgeUpstreamRequest<T::Span> {
+    let options = options.into_iter();
+    let mut attributes = ::std::vec::Vec::with_capacity(2 + options.size_hint().0);
+    attributes.extend([::opentelemetry::KeyValue::new("server.address", r#server_address), ::opentelemetry::KeyValue::new("server.port", r#server_port)]);
+    let name = match name {
+        EdgeUpstreamRequestName::ByServer => {
+            attributes.extend(options.map(::opentelemetry::KeyValue::from));
+            span_name::render(&[span_name::Part::Attribute(&attributes[0].value), span_name::Part::Text(":"), span_name::Part::Attribute(&attributes[1].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Client, attributes);
     EdgeUpstreamRequest { span }
 }

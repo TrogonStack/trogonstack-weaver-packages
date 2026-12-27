@@ -75,7 +75,7 @@ spans:
     brief: The scheduler handing a task to a worker.
     note: Ends when the worker accepts the task.
     name:
-      note: Named after the worker it goes to, when the worker has a host name.
+      note: Choose the worker address or literal name.
       templates:
         - "dispatch {worker.host.name}:{worker.host.port}"
         - dispatch
@@ -103,7 +103,7 @@ spans:
     stability: stable
     brief: One run of a task.
     name:
-      note: Named after the task when its id is known, else after its state.
+      note: Choose the task ID or the state.
       templates:
         - "run {myapp.task.id}"
         - "run {myapp.task.state}"
@@ -125,11 +125,17 @@ spans:
     stability: stable
     brief: A worker claiming a task.
     name:
-      note: Named after the task, else after the worker, else `claim`.
+      note: Choose the task ID, worker address, or literal name.
       templates:
         - "claim {myapp.task.id}"
         - "claim {worker.host.name}:{worker.host.port}"
         - claim
+    annotations:
+      code_generation:
+        name_templates:
+          by_task_id: "claim {myapp.task.id}"
+          by_host_name_and_host_port: "claim {worker.host.name}:{worker.host.port}"
+          fallback: claim
     attributes:
       - ref: myapp.task.id
         requirement_level: recommended
@@ -156,9 +162,13 @@ spans:
       note: "`attempt {myapp.task.attempt}`"
       templates:
         - "attempt {myapp.task.attempt}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_attempt: "attempt {myapp.task.attempt}"
     attributes:
       - ref: myapp.task.attempt
-        requirement_level: required
+        requirement_level: recommended
   - type: myapp.name.float
     kind: internal
     requirement_level: recommended
@@ -168,6 +178,10 @@ spans:
       note: "`{myapp.number.value}`"
       templates:
         - "{myapp.number.value}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_value: "{myapp.number.value}"
     attributes:
       - ref: myapp.number.value
         requirement_level: required
@@ -180,6 +194,10 @@ spans:
       note: "`indices {myapp.array.indices}`"
       templates:
         - "indices {myapp.array.indices}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_indices: "indices {myapp.array.indices}"
     attributes:
       - ref: myapp.array.indices
         requirement_level: required
@@ -192,6 +210,10 @@ spans:
       note: "`{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}`"
       templates:
         - "{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_arrays: "{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}"
     attributes:
       - ref: myapp.array.tags
         requirement_level: required

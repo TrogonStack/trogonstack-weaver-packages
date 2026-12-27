@@ -213,25 +213,34 @@ provides unit-specific boundaries; units absent from that map use SDK defaults.
 
 ### Spans
 
-A span starter takes a parent `&Context` or a `tracer::SpanStart`, a generated
-tracer, required typed attributes, and optional start attributes. A span with `name.templates` is
-named from the first template whose attributes the starter received, each set,
-not empty, and, for an enum, not `_OTHER`. A placeholder may name a required or
-an optional attribute. A template without placeholders ends the list and is the
-fallback; without one, the fallback is the span's registry type. A placeholder
-for an attribute the span does not declare fails generation, and Weaver rejects
-a template it cannot parse. A template whose attribute `stable_only` or
-`exclude_deprecated` leaves out is dropped. The starter doc comment quotes the
-templates, and the name is set once, when the span starts.
+Each starter takes a parent `&Context` or `tracer::SpanStart`, a generated tracer,
+a typed name, required attributes, and any optional start attributes.
 
-Each span has one starter, `start_<name>`. A span with one template takes no
-name argument. A span with more than one template takes a
-`name: <Name>Name` argument before its required attributes. That enum has one
-variant for each template that the package keeps, and the variant chooses the
-template that names the span first. A variant holds, as named fields, the placeholder attributes of its
-template that the span does not require. A variant for a template without such
-attributes is a unit variant. With the templates above, the span
-`myapp.task.run` gets this enum:
+Every entry in `name.templates` needs an explicit lower snake case ID in
+`annotations.code_generation.name_templates`, even when there is only one
+template. Map each ID to the exact pattern. Reordering patterns preserves
+variant names. To rename a placeholder, update both copies of the pattern and
+keep the ID.
+
+```yaml
+name:
+  templates:
+    - "run {myapp.task.id}"
+    - "run {myapp.task.state}"
+annotations:
+  code_generation:
+    name_templates:
+      by_task_id: "run {myapp.task.id}"
+      by_state: "run {myapp.task.state}"
+```
+
+The generator checks IDs before `stable_only` or `exclude_deprecated` drops
+templates that reference filtered attributes. An undeclared placeholder or
+filtering out every template fails generation.
+
+Each retained template becomes a PascalCase variant of the span's name enum.
+A variant carries typed fields for placeholders that are optional on the span.
+For example, `myapp.task.run` requires the state and allows an optional task ID.
 
 ```rust
 pub enum MyappTaskRunName {
@@ -256,8 +265,10 @@ let name = match task_id {
 let span = trace::start_myapp_task_run(&context, &tracer, name, state, []);
 ```
 
-The enum exists whenever the span declares more than one template, also when
-`stable_only` or `exclude_deprecated` leaves only one of them.
+Only the selected variant determines the span name. Empty strings, empty
+arrays, and `_OTHER` render as supplied. For example, `ByState` with the state
+`_OTHER` produces `run _OTHER` even when a task ID is present. To use a
+literal pattern, choose its variant explicitly.
 
 A span with optional attributes has one start attribute enum,
 `<Name>StartAttr`, such as `trace::MyappTaskRunStartAttr`. The starter takes
@@ -265,52 +276,6 @@ A span with optional attributes has one start attribute enum,
 give the same attribute as a field of the chosen variant. The value in the
 variant wins, and the starter drops the matching start attribute, so the span
 records the key once.
-
-The starter names the span from the template of the variant first. If a value
-of that template is empty, `_OTHER`, or an empty array, the name falls back
-through the other templates of the span, in their declared order, and then to
-the fallback. A start attribute can fill a later template. For example,
-`ByState` with the state `_OTHER` and the start attribute
-`MyappTaskRunStartAttr::TaskId(attribute::MyappTaskId::from("task_0001"))`
-names the span `run task_0001`.
-
-Each template needs an ID, which becomes the variant name in PascalCase. Weaver
-gives a template no ID of its own
-([open-telemetry/weaver#1916](https://github.com/open-telemetry/weaver/issues/1916)),
-so the package derives one. A template with placeholders gets `by_` and the
-short names of its distinct placeholder attributes, in order of first use, in
-lower snake case and joined with `_and_`. A template without placeholders gets
-`fallback`. The package derives the IDs before `stable_only` or
-`exclude_deprecated` drops a template, so the variant names do not change with
-those parameters. For example:
-
-| Template                                         | Derived ID                   | Variant                 |
-| ------------------------------------------------ | ---------------------------- | ----------------------- |
-| `run {myapp.task.id}`                            | `by_task_id`                 | `ByTaskId`              |
-| `dispatch {worker.host.name}:{worker.host.port}` | `by_host_name_and_host_port` | `ByHostNameAndHostPort` |
-| `retry`                                          | `fallback`                   | `Fallback`              |
-
-Two templates that use the same attributes derive the same ID, and generation
-fails. Set `annotations.code_generation.name_templates` on that span. It is a
-map from an ID to the exact pattern of one template, and it replaces the
-derived IDs for every template of the span:
-
-```yaml
-name:
-  templates:
-    - "run {myapp.task.id}"
-    - "run {myapp.task.state}"
-annotations:
-  code_generation:
-    name_templates:
-      by_task_id: "run {myapp.task.id}"
-      by_state: "run {myapp.task.state}"
-```
-
-The map names a template by its pattern, not by its position, so a change to
-the order of the templates keeps every variant name. Use the map also to keep
-a variant name when you rename an attribute. Change the pattern in the map to
-the new template, and keep its ID.
 
 A span without `name.templates` takes a typed `Name`, since `name.note` is
 prose. Construct it with `From` for a static string, owned `String`, or
@@ -331,9 +296,9 @@ example `trace::MyappTaskRun<T::Span>` for a tracer `T`. Reading
 
 A span named from templates collects its start attributes into a `Vec`, which
 the span builder takes without copying, and reads the template values from it.
-A template that matches writes into a `String` preallocated from known literal
+A template with placeholders writes into a `String` preallocated from known literal
 and string lengths plus space for other values, so it allocates once. A literal
-fallback is borrowed. Other spans use a stack array for required attributes and
+pattern is borrowed. Other spans use a stack array for required attributes and
 chain the optional iterator.
 
 #### Running an async operation
@@ -558,13 +523,11 @@ const DURATION: &str = metric::MyappTaskDuration::NAME;
 
 The manifest must provide a schema URL ending in a schema version. Naming
 collisions, unusable enums, invalid aggregation, conflicting refinements, and
-filtering away required signal attributes fail generation. A span fails when it
-has one name template and sets `annotations.code_generation.name_templates`.
-It fails when it has more than one, does not set the annotation, and two of
-its templates derive the same ID. With the annotation, it also fails when a
-template has no ID, an ID names a pattern that matches no template, two IDs
-name the same pattern, an ID does not match `^[a-z][a-z0-9]*(_[a-z0-9]+)*$`,
-or an ID is `self`, because the variant `Self` is a reserved Rust identifier.
+filtering away required signal attributes fail generation. Generation also fails
+if the ID map is missing for a templated span, present for a span without
+templates, or does not map exactly one ID to each distinct pattern. Duplicate
+patterns fail. Each ID must match `^[a-z][a-z0-9]*(_[a-z0-9]+)*$`. The ID
+`self` would generate the reserved Rust identifier `Self` and is rejected.
 Attribute names use
 ASCII letter-led dotted segments containing letters, digits, and underscores.
 Namespace segments must be lowercase and may contain digits and underscores.

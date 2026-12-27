@@ -14,13 +14,9 @@ spans:
   - type: myapp.task.run
     kind: internal
     name:
-      note: One template, so it needs no ID.
+      note: A single template without an ID.
       templates:
         - "run {myapp.task.id}"
-    annotations:
-      code_generation:
-        name_templates:
-          by_task_id: "run {myapp.task.id}"
     requirement_level: recommended
     stability: stable
     brief: One run of a task.

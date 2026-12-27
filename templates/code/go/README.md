@@ -356,7 +356,7 @@ is generated only when the metric it refines is.
 
 ### Spans
 
-Each span becomes a `Start<Name>` function and a `<Name>` it returns. The
+Each span gets one or more starter functions that return a typed `<Name>`. The
 starter takes the `<root>tracer.Tracer`, then every required attribute as a
 typed parameter, then the rest as options, and starts the span with the kind
 the registry gives it:
@@ -375,7 +375,7 @@ Every attribute given to the starter is set as the span starts, since a sampler
 sees only those. An option for an attribute marked `sampling_relevant` returns
 only `<Name>StartAttr`, which the starter accepts, while every other option
 returns `<Name>Attr`, which `SetAttributes` also accepts after the span started.
-A span with more than one starter has a start type for each starter in place of
+A span with name templates has a start type for each starter in place of
 `<Name>StartAttr`, as the section on name templates below shows.
 `<Name>` also has `End`, `SpanContext`, `IsRecording`, `SetStatus`, and `AddLink`.
 When the span has late attributes, `AddLink` accepts the same `<Name>Attr`
@@ -389,11 +389,10 @@ declares. The typed span is the only generated surface, and the `context.Context
 the starter returns carries the underlying span as the OpenTelemetry API's own
 boundary for context propagation.
 
-The span name comes from `name.templates`, which Weaver checks and parses. The
-starter names the span from the first template whose attributes the span
-started with, each set, not empty, and, for an enum, not `_OTHER`. A
-placeholder may name a required or an optional attribute, and an optional one
-counts only when it is given to the starter. With these templates:
+For every pattern in `name.templates`, give the pattern an explicit ID in
+`annotations.code_generation.name_templates`, even if there is only one
+pattern. Each ID must map to the exact text of one unique pattern. The
+generator validates the map before filtering templates.
 
 ```yaml
 name:
@@ -407,37 +406,10 @@ annotations:
       fallback: dispatch
 ```
 
-the span above is named `dispatch worker-1:8080`, and it is named `dispatch`
-when the host name is empty. A template without placeholders ends the list and
-is the fallback. Without one, the fallback is the span type. A placeholder for
-an attribute the span does not declare fails the generation, and so does a
-template Weaver cannot parse. A template whose attribute `stable_only` or
-`exclude_deprecated` leaves out can never match, so it is dropped. The starter
-doc comment quotes the templates.
-
-A span with one template keeps the single `Start<Name>` starter. A span with
-more than one template gets one starter for each template, so each template
-needs an ID. Weaver gives a template no ID of its own
-([open-telemetry/weaver#1916](https://github.com/open-telemetry/weaver/issues/1916)),
-so the package derives one from each template:
-
-- A template with placeholders gets `by_` and the short name of each distinct
-  attribute it uses, in the order they first appear, joined with `_and_`. The
-  short name is the attribute key without its namespace, in lower snake case.
-- A template without placeholders gets `fallback`.
-
-So `run {myapp.task.id}` derives `by_task_id`, `run {myapp.task.state}`
-derives `by_task_state`, and `dispatch {worker.host.name}:{worker.host.port}`
-derives `by_host_name_and_host_port`. A derived ID does not depend on the
-position of its template, so a change to the order of the templates keeps every
-starter name.
-
-Set `annotations.code_generation.name_templates` to choose the IDs yourself, as
-above. It is a map from an ID to the exact pattern of one template, and it must
-name every template of the span. Set it to give a starter a shorter name, such
-as `by_worker`. Set it also when two templates derive the same ID, such as
-`run {myapp.task.id}` and `exec {myapp.task.id}`. Without it, that span fails
-the generation.
+`StartTaskDispatchByWorker` names the span `dispatch worker-1:8080`. An
+empty host name produces `dispatch :8080`. To use the literal name `dispatch`,
+call `StartTaskDispatchFallback` explicitly. The ID `fallback` has no special
+meaning. Each starter uses only its own pattern.
 
 The starter for an ID is `Start<Name><Id>`, with the ID in PascalCase and the
 usual initialisms, so `by_task_id` becomes `StartTaskRunByTaskID`. Its
@@ -453,23 +425,14 @@ gets a starter, and that starter takes no extra parameters. A template that
 `stable_only` or `exclude_deprecated` drops gets no starter. Every starter of a
 span returns the same `<Name>`.
 
-Each starter names the span from its own template first. If a value of that
-template is empty, `_OTHER`, or an empty array, the name falls back through the
-other templates of the span, in their order, and then to the span type. With
-the templates `run {myapp.task.id}` and `run {myapp.task.state}`:
-
-```go
-ctx, span := myappspan.StartTaskRunByState(ctx, tracer, myappattr.TaskStateOther,
-	myappspan.WithTaskRunTaskID(myappattr.NewTaskID("task_0001")),
-)
-```
-
-the span is named `run task_0001`, because the state is `_OTHER`.
+An enum value of `_OTHER` produces the text `_OTHER` and an empty array
+produces `[]`. Passing an optional attribute used by a different template
+does not change the selected name.
 
 A value in the name has the text that `attribute.Value.Emit` gives it, such as
 `8080`, `1.5`, `[1,2]`, or `["a","b"]`. The starter writes each value directly
 into the name, so a name from a template costs one allocation at any length,
-and a fallback name costs none. Each array in the template costs two more
+and a literal name costs none. Each array in the template costs two more
 allocations, because the attribute API copies the elements each time it reads
 them. The consumer test `tests/spans/consumer/myappspan/allocations_test.go`
 holds these counts.
@@ -845,11 +808,9 @@ or is tied to no schema, when:
   `annotations.aggregation` than the metric it refines.
 - Two spans or refinements in one package render to the same Go identifier,
   such as `myapp.task.run` and `myapp.task_run`.
-- A span with one name template sets
-  `annotations.code_generation.name_templates`.
-- A span with more than one name template does not set
-  `annotations.code_generation.name_templates`, and two of its templates
-  derive the same ID, or a derived ID is not lower snake case.
+- A span declares name templates without
+  `annotations.code_generation.name_templates` or sets the map without templates.
+- A span declares the same name template pattern more than once.
 - A name template has no ID in `annotations.code_generation.name_templates`,
   an ID names a pattern that matches no template, or two IDs name the same
   pattern.
@@ -877,7 +838,7 @@ or is tied to no schema, when:
 | `params`                              | Custom root package, root description, import path, header, `vendor_prefixes`, and `exclude_deprecated`.                                                                                      |
 | `root_package_from_import_path`       | The root package named after `import_path`.                                                                                                                                                   |
 | `root_package_version_segment`        | A version element at the end of `import_path` skipped in the root package name.                                                                                                               |
-| `spans`                               | Typed and derived span names, options, deprecation, refinements, cross-namespace references, and a tracer without a meter package.                                                            |
+| `spans`                               | Typed names and explicit span template IDs, options, deprecation, refinements, cross-namespace references, and a tracer without a meter package.                                              |
 | `events`                              | Required and optional attributes, opt-in and deprecated events, a refinement, cross-namespace references, and a logger with no meter package.                                                 |
 | `entities`                            | Required and optional identity and description attributes, a deprecated opt-in attribute, and a refinement that adds a required attribute.                                                    |
 | `histogram_boundaries_by_unit`        | A histogram's unit resolving to default boundaries, a refinement keeping them, explicit boundaries overriding them, and a unit with none.                                                     |

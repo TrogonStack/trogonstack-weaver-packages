@@ -9,7 +9,7 @@ spans:
   - type: myapp.task.run
     kind: internal
     name:
-      note: Two templates that use the same placeholder sequence derive one ID.
+      note: Multiple templates without a map.
       templates:
         - "run {myapp.task.id}"
         - "exec {myapp.task.id}"
@@ -22,9 +22,8 @@ spans:
   - type: myapp.task.retry
     kind: internal
     name:
-      note: A repeated placeholder still derives one ID from one attribute.
+      note: A single template without a map.
       templates:
-        - "retry {myapp.task.id} again {myapp.task.id}"
         - "retry {myapp.task.id}"
     requirement_level: recommended
     stability: stable

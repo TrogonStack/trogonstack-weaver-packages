@@ -1,0 +1,24 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_duplicate_span_name_template_pattern, context={\"patterns\":[\"run {myapp.task.id}\"]}, message=Span 'myapp.task.run' repeats name template patterns: run {myapp.task.id}., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {
+          "patterns": [
+            "run {myapp.task.id}"
+          ]
+        },
+        "id": "go_codegen_duplicate_span_name_template_pattern",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' repeats name template patterns: run {myapp.task.id}.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]

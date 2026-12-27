@@ -2,13 +2,12 @@
 
 // Package myappspan is the Go form of the spans named `myapp.*`.
 //
-// Each span and span refinement has a Start function that starts it from a
-// myapptracer.Tracer with the kind the convention gives it, and returns a
-// typed span. Required attributes are typed parameters and the rest are
-// trailing options. Attributes passed to Start are set as the span starts,
-// so a sampler sees them, and the options a sampler does not need can also
-// be set later through the span's SetAttributes. A span whose name the
-// convention spells as a template of its required attributes is named from
-// them; any other span takes a typed name. Identifiers omit the namespace
-// prefix `myapp.`, because the package name already carries it.
+// Each Start function uses a myapptracer.Tracer and the span kind from the
+// convention to start a typed span. Each explicit name template ID selects a
+// separate Start function that uses only that pattern. A span without
+// templates takes a typed name. Required attributes and template
+// placeholders are typed parameters. Other attributes are trailing options.
+// A sampler sees all attributes passed at start. Options that a sampler does
+// not need can also be set later through SetAttributes. Identifiers omit the
+// namespace prefix `myapp.`, because the package name already carries it.
 package myappspan

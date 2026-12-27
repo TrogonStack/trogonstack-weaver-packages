@@ -42,6 +42,7 @@ fn imported_native_strings_and_arrays_keep_their_sdk_storage() {
     let mut span = trace::start_edge_upstream_request(
         &context,
         &tracer::Tracer::new(&NoopTracerProvider::new(), Default::default()),
+        trace::EdgeUpstreamRequestName::ByServer,
         StringValue::from("example.com"),
         443,
         [],
@@ -59,12 +60,20 @@ fn imported_native_string_arrays_format_derived_span_names() {
     let mut span = trace::start_edge_upstream_methods(
         &opentelemetry::Context::new(),
         &tracer,
+        trace::EdgeUpstreamMethodsName::ByMethods,
         vec![StringValue::from("GET"), StringValue::from("POST")],
     );
     span.end();
+    trace::start_edge_upstream_methods(
+        &opentelemetry::Context::new(),
+        &tracer,
+        trace::EdgeUpstreamMethodsName::ByMethods,
+        vec![],
+    ).end();
     provider.force_flush().unwrap();
     let spans = exporter.get_finished_spans().unwrap();
-    assert_eq!(spans.len(), 1);
+    assert_eq!(spans.len(), 2);
+    assert_eq!(spans[1].name, "[]");
     assert_eq!(spans[0].instrumentation_scope.name(), "generated-semconv");
     assert_eq!(spans[0].instrumentation_scope.version(), None);
     assert_eq!(

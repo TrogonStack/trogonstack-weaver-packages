@@ -21,64 +21,47 @@ import (
 type spanNamePart struct {
 	text string
 	key  attribute.Key
-	enum bool
 }
 
-func spanName(kvs []attribute.KeyValue, fallback string, templates ...[]spanNamePart) string {
-	for _, template := range templates {
-		if length, ok := spanNameLength(kvs, template); ok {
-			return spanNameBuild(kvs, template, length)
+func spanNameValue(kvs []attribute.KeyValue, key attribute.Key) attribute.Value {
+	for _, kv := range kvs {
+		if kv.Key == key {
+			return kv.Value
 		}
 	}
-	return fallback
-}
-
-func spanNameValue(kvs []attribute.KeyValue, key attribute.Key) (attribute.Value, bool) {
-	for index := len(kvs) - 1; index >= 0; index-- {
-		if kvs[index].Key == key {
-			return kvs[index].Value, true
-		}
-	}
-	return attribute.Value{}, false
+	return attribute.Value{}
 }
 
 // The length is an upper bound, so the builder never grows and the name is its only allocation.
-func spanNameLength(kvs []attribute.KeyValue, template []spanNamePart) (int, bool) {
+func spanNameLength(kvs []attribute.KeyValue, template []spanNamePart) int {
 	length := 0
 	for _, part := range template {
 		if part.key == "" {
 			length += len(part.text)
 			continue
 		}
-		value, found := spanNameValue(kvs, part.key)
-		if !found {
-			return 0, false
-		}
+		value := spanNameValue(kvs, part.key)
 		switch value.Type() {
 		case attribute.STRING:
-			text := value.AsString()
-			if text == "" || (part.enum && text == "_OTHER") {
-				return 0, false
-			}
-			length += len(text)
+			length += len(value.AsString())
 		case attribute.INT64:
 			length += len("-9223372036854775808")
 		}
 	}
-	return length, true
+	return length
 }
 
 // Values are written as attribute.Value.Emit writes them, so names keep the text they had.
-func spanNameBuild(kvs []attribute.KeyValue, template []spanNamePart, length int) string {
+func spanName(kvs []attribute.KeyValue, template []spanNamePart) string {
 	var name strings.Builder
-	name.Grow(length)
+	name.Grow(spanNameLength(kvs, template))
 	var number [32]byte
 	for _, part := range template {
 		if part.key == "" {
 			name.WriteString(part.text)
 			continue
 		}
-		value, _ := spanNameValue(kvs, part.key)
+		value := spanNameValue(kvs, part.key)
 		switch value.Type() {
 		case attribute.STRING:
 			name.WriteString(value.AsString())
@@ -213,9 +196,7 @@ func (s TaskDispatch) SetStatus(code codes.Code, description string) {
 //
 // Ends when the worker accepts the task.
 //
-// The span is named from the first of these templates whose attributes are
-// all set and not empty: `dispatch {worker.host.name}:{worker.host.port}`.
-// Otherwise it is named `dispatch`.
+// The span name uses `dispatch {worker.host.name}:{worker.host.port}`.
 func StartTaskDispatchByWorker(ctx context.Context, tracer semconvtracer.Tracer, myappTaskAttempt myappattr.TaskAttempt, workerHostName workerattr.HostName, workerHostPort workerattr.HostPort, opts ...TaskDispatchByWorkerStartAttr) (context.Context, TaskDispatch) {
 	kvs := make([]attribute.KeyValue, 0, 3+len(opts))
 	if kv := myappTaskAttempt.KeyValue(); kv.Valid() {
@@ -232,9 +213,7 @@ func StartTaskDispatchByWorker(ctx context.Context, tracer semconvtracer.Tracer,
 			kvs = append(kvs, kv)
 		}
 	}
-	name := spanName(kvs, "dispatch",
-		[]spanNamePart{{text: "dispatch "}, {key: "worker.host.name"}, {text: ":"}, {key: "worker.host.port"}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "dispatch "}, {key: "worker.host.name"}, {text: ":"}, {key: "worker.host.port"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -251,7 +230,7 @@ func StartTaskDispatchByWorker(ctx context.Context, tracer semconvtracer.Tracer,
 //
 // Ends when the worker accepts the task.
 //
-// The span is named `dispatch`.
+// The span name uses `dispatch`.
 func StartTaskDispatchFallback(ctx context.Context, tracer semconvtracer.Tracer, myappTaskAttempt myappattr.TaskAttempt, workerHostName workerattr.HostName, workerHostPort workerattr.HostPort, opts ...TaskDispatchFallbackStartAttr) (context.Context, TaskDispatch) {
 	kvs := make([]attribute.KeyValue, 0, 3+len(opts))
 	if kv := myappTaskAttempt.KeyValue(); kv.Valid() {

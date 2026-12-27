@@ -20,61 +20,44 @@ import (
 type spanNamePart struct {
 	text string
 	key  attribute.Key
-	enum bool
 }
 
-func spanName(kvs []attribute.KeyValue, fallback string, templates ...[]spanNamePart) string {
-	for _, template := range templates {
-		if length, ok := spanNameLength(kvs, template); ok {
-			return spanNameBuild(kvs, template, length)
+func spanNameValue(kvs []attribute.KeyValue, key attribute.Key) attribute.Value {
+	for _, kv := range kvs {
+		if kv.Key == key {
+			return kv.Value
 		}
 	}
-	return fallback
-}
-
-func spanNameValue(kvs []attribute.KeyValue, key attribute.Key) (attribute.Value, bool) {
-	for index := len(kvs) - 1; index >= 0; index-- {
-		if kvs[index].Key == key {
-			return kvs[index].Value, true
-		}
-	}
-	return attribute.Value{}, false
+	return attribute.Value{}
 }
 
 // The length is an upper bound, so the builder never grows and the name is its only allocation.
-func spanNameLength(kvs []attribute.KeyValue, template []spanNamePart) (int, bool) {
+func spanNameLength(kvs []attribute.KeyValue, template []spanNamePart) int {
 	length := 0
 	for _, part := range template {
 		if part.key == "" {
 			length += len(part.text)
 			continue
 		}
-		value, found := spanNameValue(kvs, part.key)
-		if !found {
-			return 0, false
-		}
+		value := spanNameValue(kvs, part.key)
 		switch value.Type() {
 		case attribute.STRING:
-			text := value.AsString()
-			if text == "" || (part.enum && text == "_OTHER") {
-				return 0, false
-			}
-			length += len(text)
+			length += len(value.AsString())
 		}
 	}
-	return length, true
+	return length
 }
 
 // Values are written as attribute.Value.Emit writes them, so names keep the text they had.
-func spanNameBuild(kvs []attribute.KeyValue, template []spanNamePart, length int) string {
+func spanName(kvs []attribute.KeyValue, template []spanNamePart) string {
 	var name strings.Builder
-	name.Grow(length)
+	name.Grow(spanNameLength(kvs, template))
 	for _, part := range template {
 		if part.key == "" {
 			name.WriteString(part.text)
 			continue
 		}
-		value, _ := spanNameValue(kvs, part.key)
+		value := spanNameValue(kvs, part.key)
 		switch value.Type() {
 		case attribute.STRING:
 			name.WriteString(value.AsString())
@@ -83,16 +66,17 @@ func spanNameBuild(kvs []attribute.KeyValue, template []spanNamePart, length int
 	return name.String()
 }
 
-// TaskDispatchStartAttr is an attribute StartTaskDispatch accepts in
-// addition to the ones it requires.
-type TaskDispatchStartAttr interface {
+// TaskDispatchByErrorStartAttr is an attribute StartTaskDispatchByError
+// accepts in addition to its parameters.
+type TaskDispatchByErrorStartAttr interface {
 	taskDispatchStartAttr() attribute.KeyValue
+	taskDispatchByErrorStartAttr()
 }
 
 // TaskDispatchAttr is an attribute a TaskDispatch also accepts after it
 // started, through SetAttributes.
 type TaskDispatchAttr interface {
-	TaskDispatchStartAttr
+	taskDispatchStartAttr() attribute.KeyValue
 	taskDispatchAttr()
 }
 
@@ -102,11 +86,16 @@ func (o taskDispatchSpanServerPort) taskDispatchStartAttr() attribute.KeyValue {
 	return attribute.Int("server.port", o.v)
 }
 
+func (taskDispatchSpanServerPort) taskDispatchByErrorStartAttr() {}
+
 func (taskDispatchSpanServerPort) taskDispatchAttr() {}
 
 // WithTaskDispatchServerPort sets `server.port` on a TaskDispatch, when
-// StartTaskDispatch starts it or later through SetAttributes.
-func WithTaskDispatchServerPort(v int) TaskDispatchAttr {
+// StartTaskDispatchByError starts it or later through SetAttributes.
+func WithTaskDispatchServerPort(v int) interface {
+	TaskDispatchAttr
+	TaskDispatchByErrorStartAttr
+} {
 	return taskDispatchSpanServerPort{v: v}
 }
 
@@ -161,16 +150,13 @@ func (s TaskDispatch) SetStatus(code codes.Code, description string) {
 	s.raw().SetStatus(code, description)
 }
 
-// StartTaskDispatch starts the `myapp.task.dispatch` span from tracer with
-// span kind internal.
+// StartTaskDispatchByError starts the `myapp.task.dispatch` span from tracer
+// with span kind internal.
 //
 // Dispatch of a task.
 //
-// The span is named from the first of these templates whose attributes are
-// all set, not empty, and not `_OTHER`:
-// `task {myapp.task.id} failed with {error.type}`. Otherwise it is named
-// `myapp.task.dispatch`.
-func StartTaskDispatch(ctx context.Context, tracer myapptracer.Tracer, errorType errorattr.Type, myappTaskID myappattr.TaskID, opts ...TaskDispatchStartAttr) (context.Context, TaskDispatch) {
+// The span name uses `task {myapp.task.id} failed with {error.type}`.
+func StartTaskDispatchByError(ctx context.Context, tracer myapptracer.Tracer, errorType errorattr.Type, myappTaskID myappattr.TaskID, opts ...TaskDispatchByErrorStartAttr) (context.Context, TaskDispatch) {
 	kvs := make([]attribute.KeyValue, 0, 2+len(opts))
 	if kv := errorType.KeyValue(); kv.Valid() {
 		kvs = append(kvs, kv)
@@ -183,9 +169,7 @@ func StartTaskDispatch(ctx context.Context, tracer myapptracer.Tracer, errorType
 			kvs = append(kvs, kv)
 		}
 	}
-	name := spanName(kvs, "myapp.task.dispatch",
-		[]spanNamePart{{text: "task "}, {key: "myapp.task.id"}, {text: " failed with "}, {key: "error.type", enum: true}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "task "}, {key: "myapp.task.id"}, {text: " failed with "}, {key: "error.type"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,

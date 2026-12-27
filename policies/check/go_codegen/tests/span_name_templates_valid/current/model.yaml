@@ -24,10 +24,15 @@ spans:
   - type: myapp.task.run
     kind: internal
     name:
-      note: Distinct placeholder sequences derive distinct IDs.
+      note: Choose the task or its queue.
       templates:
         - "run {myapp.task.id}"
         - "run {myapp.queue.name}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_task: "run {myapp.task.id}"
+          by_queue: "run {myapp.queue.name}"
     requirement_level: recommended
     stability: stable
     brief: One run of a task.
@@ -39,11 +44,17 @@ spans:
   - type: myapp.task.claim
     kind: internal
     name:
-      note: A template without placeholders is the fallback.
+      note: A literal name also has an ID.
       templates:
         - "claim {myapp.task.id}"
         - "claim {worker.host.name}:{worker.host.port}"
         - claim
+    annotations:
+      code_generation:
+        name_templates:
+          by_task: "claim {myapp.task.id}"
+          by_host: "claim {worker.host.name}:{worker.host.port}"
+          literal: claim
     requirement_level: recommended
     stability: stable
     brief: A worker claiming a task.
@@ -57,9 +68,13 @@ spans:
   - type: myapp.task.attempt
     kind: internal
     name:
-      note: One template needs no annotation.
+      note: A single named template.
       templates:
         - "attempt {myapp.task.id}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_task: "attempt {myapp.task.id}"
     requirement_level: recommended
     stability: stable
     brief: One attempt of a task.
@@ -69,10 +84,15 @@ spans:
   - type: myapp.task.reorder
     kind: internal
     name:
-      note: The same placeholders in another order derive another ID.
+      note: The same placeholders can occur in different orders.
       templates:
         - "{myapp.task.id} {myapp.queue.name}"
         - "{myapp.queue.name} {myapp.task.id}"
+    annotations:
+      code_generation:
+        name_templates:
+          task_first: "{myapp.task.id} {myapp.queue.name}"
+          queue_first: "{myapp.queue.name} {myapp.task.id}"
     requirement_level: recommended
     stability: stable
     brief: One run of a task.

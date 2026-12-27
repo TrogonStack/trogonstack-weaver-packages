@@ -82,6 +82,7 @@ fn configured_identity_is_shared_by_metrics_spans_and_events() {
     let mut span = trace::start_billing_invoice_issue(
         &context,
         &tracer,
+        trace::BillingInvoiceIssueName::ByInvoice,
         attribute::BillingInvoiceId::from("invoice-1"),
     );
     span.end();

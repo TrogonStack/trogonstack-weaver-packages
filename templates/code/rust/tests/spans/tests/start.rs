@@ -75,6 +75,7 @@ fn every_name_form_applies_links_before_sampling_and_replays_timestamps() {
     trace::start_myapp_name_apostrophe(
         batch.clone(),
         &tracer,
+        trace::MyappNameApostropheName::ByPort,
         attribute::WorkerHostPort::from(8080),
     )
     .end_with_timestamp(end);

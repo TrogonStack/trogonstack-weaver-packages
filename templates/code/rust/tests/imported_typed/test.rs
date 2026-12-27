@@ -28,6 +28,7 @@ fn typed_dependencies_and_plain_imported_values_work_together() {
     let mut span = trace::start_myapp_task_dispatch(
         &context,
         &tracer::Tracer::new(&NoopTracerProvider::new(), Default::default()),
+        trace::MyappTaskDispatchName::ByError,
         error,
         attribute::MyappTaskId::from("task-1"),
         [trace::MyappTaskDispatchStartAttr::ServerPort(443)],

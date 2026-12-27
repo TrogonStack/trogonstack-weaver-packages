@@ -34,7 +34,7 @@ where
 {
     let logger = logger.clone();
     let invoice = BillingInvoiceId::from("invoice-1");
-    let span = trace::start_billing_invoice_issue(parent, tracer, invoice.clone());
+    let span = trace::start_billing_invoice_issue(parent, tracer, trace::BillingInvoiceIssueName::ByInvoice, invoice.clone());
     span.in_scope(parent, async move |_active| {
         let detached = tokio::spawn(async { Context::current() }).await.unwrap();
         assert!(!detached.span().span_context().is_valid());
