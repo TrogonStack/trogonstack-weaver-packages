@@ -452,34 +452,14 @@ func (s {{ span }}) SetAttributes(attrs ...{{ name }}Attr) {
 	s.raw().SetAttributes(s.lateAttrs(attrs)...)
 }
 
-{{ ["AddEvent adds an event called name to the span, with attrs."] | join | comment }}
-func (s {{ span }}) AddEvent(name string, attrs ...{{ name }}Attr) {
-	s.raw().AddEvent(name, trace.WithAttributes(s.lateAttrs(attrs)...))
-}
-
 {{ ["AddLink links the span to sc, with attrs."] | join | comment }}
 func (s {{ span }}) AddLink(sc trace.SpanContext, attrs ...{{ name }}Attr) {
 	s.raw().AddLink(trace.Link{SpanContext: sc, Attributes: s.lateAttrs(attrs)})
 }
-
-{{ ["RecordError records err as an exception event on the span, with attrs."] | join | comment }}
-func (s {{ span }}) RecordError(err error, attrs ...{{ name }}Attr) {
-	s.raw().RecordError(err, trace.WithAttributes(s.lateAttrs(attrs)...))
-}
 {% else %}
-{{ ["AddEvent adds an event called name to the span."] | join | comment }}
-func (s {{ span }}) AddEvent(name string) {
-	s.raw().AddEvent(name)
-}
-
 {{ ["AddLink links the span to sc."] | join | comment }}
 func (s {{ span }}) AddLink(sc trace.SpanContext) {
 	s.raw().AddLink(trace.Link{SpanContext: sc})
-}
-
-{{ ["RecordError records err as an exception event on the span."] | join | comment }}
-func (s {{ span }}) RecordError(err error) {
-	s.raw().RecordError(err)
 }
 {% endif %}
 {%- if not def.name_derived %}

@@ -2,7 +2,6 @@ package myappspan_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -98,60 +97,12 @@ func TestZeroSpanEndsWithoutPanic(t *testing.T) {
 	span.End()
 	span.SetAttributes(myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-1")))
 	span.SetStatus(0, "")
-	span.AddEvent("event", myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-1")))
 	span.AddLink(trace.SpanContext{}, myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-1")))
-	span.RecordError(errors.New("boom"))
 	if span.IsRecording() {
 		t.Fatal("IsRecording() of the zero TaskRun is true")
 	}
 	if span.SpanContext().IsValid() {
 		t.Fatal("SpanContext() of the zero TaskRun is valid")
-	}
-}
-
-func TestAddEventRecordsTypedAttributes(t *testing.T) {
-	tracer, sr := newTracer(t)
-
-	_, span := myappspan.StartTaskRunByState(context.Background(), tracer, myappattr.TaskStateQueued)
-	span.AddEvent("retry", myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-4")))
-	span.End()
-
-	events := sr.Ended()[0].Events()
-	if len(events) != 1 {
-		t.Fatalf("len(Events()) = %d, want 1", len(events))
-	}
-	if events[0].Name != "retry" {
-		t.Fatalf("Name = %q, want %q", events[0].Name, "retry")
-	}
-	want := attribute.NewSet(myappattr.NewTaskID("t-4").KeyValue())
-	got := attribute.NewSet(events[0].Attributes...)
-	if !got.Equals(&want) {
-		t.Fatalf("Attributes = %v, want %v", got, want)
-	}
-}
-
-func TestRecordErrorRecordsTypedAttributes(t *testing.T) {
-	tracer, sr := newTracer(t)
-
-	_, span := myappspan.StartTaskRunByState(context.Background(), tracer, myappattr.TaskStateQueued)
-	span.RecordError(errors.New("boom"), myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-5")))
-	span.End()
-
-	events := sr.Ended()[0].Events()
-	if len(events) != 1 {
-		t.Fatalf("len(Events()) = %d, want 1", len(events))
-	}
-	if events[0].Name != "exception" {
-		t.Fatalf("Name = %q, want %q", events[0].Name, "exception")
-	}
-	got := attribute.NewSet(events[0].Attributes...)
-	for _, kv := range []attribute.KeyValue{
-		attribute.String("exception.message", "boom"),
-		myappattr.NewTaskID("t-5").KeyValue(),
-	} {
-		if v, ok := got.Value(kv.Key); !ok || v != kv.Value {
-			t.Fatalf("Attributes = %v, want %v among them", got, kv)
-		}
 	}
 }
 
@@ -298,17 +249,18 @@ func TestTaskRunStartersAcceptOneQueueNameOptionAndKeepTheirFallback(t *testing.
 	}
 }
 
-func TestSpanWithoutLateAttributesAddsEventAndError(t *testing.T) {
+func TestSpanWithoutLateAttributesAddsLink(t *testing.T) {
 	tracer, sr := newTracer(t)
 
+	_, linked := myappspan.StartTaskRunByState(context.Background(), tracer, myappattr.TaskStateQueued)
 	_, span := myappspan.StartQueueDrain(context.Background(), tracer, myappspan.QueueDrainName{})
-	span.AddEvent("drained")
-	span.RecordError(errors.New("boom"))
+	span.AddLink(linked.SpanContext())
 	span.End()
+	linked.End()
 
-	events := sr.Ended()[0].Events()
-	if len(events) != 2 || events[0].Name != "drained" || events[1].Name != "exception" {
-		t.Fatalf("Events() = %v, want drained then exception", events)
+	links := sr.Ended()[0].Links()
+	if len(links) != 1 || !links[0].SpanContext.Equal(linked.SpanContext()) || len(links[0].Attributes) != 0 {
+		t.Fatalf("Links() = %v, want one link to the task run without attributes", links)
 	}
 }
 

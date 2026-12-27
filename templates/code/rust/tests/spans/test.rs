@@ -184,7 +184,7 @@ fn spans_expose_their_type_as_a_constant() {
 }
 
 #[test]
-fn typed_events_links_names_and_span_context_reach_the_exporter() {
+fn typed_links_names_and_span_context_reach_the_exporter() {
     let exporter = InMemorySpanExporter::default();
     let provider = SdkTracerProvider::builder()
         .with_simple_exporter(exporter.clone())
@@ -208,20 +208,6 @@ fn typed_events_links_names_and_span_context_reach_the_exporter() {
     );
     assert!(span.is_recording());
     assert!(span.span_context().is_valid());
-    let timestamp = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(5);
-    span.add_event(
-        "queued",
-        [trace::MyappTaskDispatchAttr::TaskAttempt(
-            attribute::MyappTaskAttempt::from(2),
-        )],
-    );
-    span.add_event_with_timestamp(
-        "retried",
-        timestamp,
-        [trace::MyappTaskDispatchAttr::QueueName(
-            attribute::MyappQueueName::from("reports"),
-        )],
-    );
     span.add_link(
         linked_context.clone(),
         [trace::MyappTaskDispatchAttr::TaskAttempt(
@@ -236,8 +222,6 @@ fn typed_events_links_names_and_span_context_reach_the_exporter() {
         trace::MyappNameStaticName::from("before"),
     );
     renamed.update_name(trace::MyappNameStaticName::from("after"));
-    renamed.add_event("plain");
-    renamed.add_event_with_timestamp("plain at", timestamp);
     renamed.add_link(linked_context.clone());
     renamed.end();
     let mut defaulted = trace::start_myapp_name_static(
@@ -254,19 +238,6 @@ fn typed_events_links_names_and_span_context_reach_the_exporter() {
         .iter()
         .find(|span| span.name == "dispatch worker-1:8080")
         .unwrap();
-    let events = dispatch.events.iter().collect::<Vec<_>>();
-    assert_eq!(events.len(), 2);
-    assert_eq!(events[0].name, "queued");
-    assert_eq!(
-        events[0].attributes,
-        [opentelemetry::KeyValue::new("myapp.task.attempt", 2)]
-    );
-    assert_eq!(events[1].name, "retried");
-    assert_eq!(events[1].timestamp, timestamp);
-    assert_eq!(
-        events[1].attributes,
-        [opentelemetry::KeyValue::new("myapp.queue.name", "reports")]
-    );
     let links = dispatch.links.iter().collect::<Vec<_>>();
     assert_eq!(links.len(), 1);
     assert_eq!(links[0].span_context, linked_context);
@@ -275,11 +246,6 @@ fn typed_events_links_names_and_span_context_reach_the_exporter() {
         [opentelemetry::KeyValue::new("myapp.task.attempt", 1)]
     );
     let renamed = spans.iter().find(|span| span.name == "after").unwrap();
-    assert_eq!(
-        renamed.events.iter().map(|event| event.name.as_ref()).collect::<Vec<_>>(),
-        ["plain", "plain at"]
-    );
-    assert!(renamed.events.iter().all(|event| event.attributes.is_empty()));
     assert_eq!(renamed.links.iter().count(), 1);
     assert!(spans
         .iter()
