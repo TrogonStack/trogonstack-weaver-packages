@@ -104,3 +104,41 @@ such as one built with `Data.TaggedError("Timeout")`, records `Timeout`.
 Keep application code outside the generated directory. Use the
 [regeneration wrapper](../../../../../regeneration/README.md) to remove
 obsolete generated files when the output layout changes.
+
+## Use an OpenTelemetry constant
+
+If your registry depends on OpenTelemetry semantic conventions, reference
+`gen_ai.provider.name` on a metric in your registry. For example, add this
+counter to the `metrics` list and regenerate the module.
+
+```yaml
+- name: worker.requests
+  brief: Number of requests sent to a model provider.
+  instrument: counter
+  unit: "{request}"
+  stability: development
+  requirement_level: recommended
+  attributes:
+    - ref: gen_ai.provider.name
+      requirement_level: required
+```
+
+Install `@opentelemetry/semantic-conventions` in your application. Import the
+provider constant from its incubating entry point and the update helper from
+the generated module.
+
+```ts
+import {
+  GEN_AI_PROVIDER_NAME_VALUE_OPENAI,
+} from "@opentelemetry/semantic-conventions/incubating";
+import { updateWorkerRequests } from "./semconv/metrics.ts";
+
+const program = updateWorkerRequests(1, {
+  genAiProviderName: GEN_AI_PROVIDER_NAME_VALUE_OPENAI,
+});
+```
+
+Running this Effect records `gen_ai.provider.name` as `"openai"`. The generated
+field accepts the values in your registry dependency. If you previously used
+a generated provider constant, replace it with the
+imported constant.
