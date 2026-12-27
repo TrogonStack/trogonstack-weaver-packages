@@ -113,6 +113,47 @@ test("the refinement uses the explicit fallback even when the state can name the
   for (const span of spans) assert.equal(span.attributes.get("worker.task.attempt"), 2);
 });
 
+test("the tracer can sample from start attributes before it creates the span", async () => {
+  const tracer = Tracer.make({
+    span(options) {
+      const start = Context.get(options.annotations, Spans.SpanStart);
+      const sampled = start?.attributes["worker.task.state"] === "queued" &&
+        start.attributes["worker.task.id"] === "task-1";
+      return new Tracer.NativeSpan({ ...options, sampled });
+    },
+  });
+  for (const taskId of ["task-1", "task-2"]) {
+    const decision = await Effect.runPromise(
+      Effect.map(Effect.currentSpan, (span) => span.sampled).pipe(
+        Spans.withWorkerTaskRunSpanByState({ taskState: "queued", taskId }),
+        Effect.withTracer(tracer),
+      ),
+    );
+    assert.equal(decision, taskId === "task-1");
+  }
+});
+
+test("base annotations respect the current refinement and restore the parent policy", async () => {
+  const { spans, tracer } = recorder();
+  const annotate = Spans.annotateWorkerTaskRunSpan({ taskAttempt: 3, remoteStatus: "done" });
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      yield* annotate.pipe(
+        Spans.withWorkerTaskRetrySpanByState({ taskState: "queued", taskAttempt: 2 }),
+      );
+      yield* annotate;
+    }).pipe(
+      Spans.withWorkerTaskRunSpanByState({ taskState: "queued" }),
+      Effect.withTracer(tracer),
+    ),
+  );
+  const [parent, retry] = spans;
+  assert.equal(retry.attributes.get("worker.task.attempt"), 2);
+  assert.equal(retry.attributes.get("remote.status"), "done");
+  assert.equal(parent.attributes.get("worker.task.attempt"), 3);
+  await Effect.runPromise(annotate);
+});
+
 function checkConsumers() {
   // @ts-expect-error The refinement requires the attempt at start.
   Spans.withWorkerTaskRetrySpanByState({ taskState: "queued" });

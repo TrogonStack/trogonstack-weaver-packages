@@ -59,9 +59,15 @@ Generation fails on missing, duplicate, unknown, or invalid mappings.
 Filtering can remove a template but cannot rename a surviving function.
 If filtering removes every template of a retained span, generation fails.
 
-The wrapper accepts required and optional fields. Only optional fields that
-are not sampling-relevant can be updated later. The annotation helper writes
-to the **current span**, so call it inside the intended wrapper. A span with
+Effect applies span attributes after calling the tracer. A custom tracer can
+read the initial values inside its `span(options)` callback with
+`Context.get(options.annotations, Spans.SpanStart)?.attributes` and use them
+to decide whether to sample. Effect's default sampling decision does not
+inspect these values.
+
+The annotation helper writes to the **current span**. Each generated span
+allows updates only to its optional, non-sampling attributes, even if the
+caller uses a base helper inside a refinement. A span with
 no updatable fields has no annotation helper. Span attributes retain numeric,
 boolean, and array values. Enum fields use literal unions, so a matching
 upstream constant can be passed directly.

@@ -59,7 +59,7 @@ export type WorkerTaskRetrySpanLateAttributes = {
 };
 
 export type WorkerTaskRetrySpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: WorkerTaskRetrySpanLateAttributes): void;
+  readonly setAttributes: (attributes: WorkerTaskRetrySpanLateAttributes) => void;
 };
 
 export type WorkerTaskRetrySpanByStateAttributes = {
@@ -204,7 +204,7 @@ export type WorkerTaskRunSpanLateAttributes = {
 };
 
 export type WorkerTaskRunSpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: WorkerTaskRunSpanLateAttributes): void;
+  readonly setAttributes: (attributes: WorkerTaskRunSpanLateAttributes) => void;
 };
 
 export type WorkerTaskRunSpanByStateAttributes = {

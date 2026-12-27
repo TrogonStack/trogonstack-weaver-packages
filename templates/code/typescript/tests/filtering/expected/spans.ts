@@ -37,7 +37,7 @@ export type SampleWorkSpanLateAttributes = {
 };
 
 export type SampleWorkSpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: SampleWorkSpanLateAttributes): void;
+  readonly setAttributes: (attributes: SampleWorkSpanLateAttributes) => void;
 };
 
 export type SampleWorkSpanByStateAttributes = {

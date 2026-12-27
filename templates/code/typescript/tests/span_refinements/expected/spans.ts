@@ -247,7 +247,7 @@ export type MyappTaskDispatchSpanLateAttributes = {
 };
 
 export type MyappTaskDispatchSpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: MyappTaskDispatchSpanLateAttributes): void;
+  readonly setAttributes: (attributes: MyappTaskDispatchSpanLateAttributes) => void;
 };
 
 export type MyappTaskDispatchSpanAttributes = {
@@ -323,7 +323,7 @@ export type MyappTaskRunSpanLateAttributes = {
 };
 
 export type MyappTaskRunSpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: MyappTaskRunSpanLateAttributes): void;
+  readonly setAttributes: (attributes: MyappTaskRunSpanLateAttributes) => void;
 };
 
 export type MyappTaskRunSpanAttributes = {
@@ -378,7 +378,7 @@ export type WorkerTaskDispatchSpanLateAttributes = {
 };
 
 export type WorkerTaskDispatchSpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: WorkerTaskDispatchSpanLateAttributes): void;
+  readonly setAttributes: (attributes: WorkerTaskDispatchSpanLateAttributes) => void;
 };
 
 export type WorkerTaskDispatchSpanAttributes = {

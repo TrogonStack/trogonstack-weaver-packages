@@ -15,6 +15,7 @@ import {
   startWorkerTaskRetrySpanByState,
   startWorkerTaskRetrySpanFallback,
   type Tracer,
+  type WorkerTaskRunSpan,
   type WorkerTaskRunSpanByStateAttributes,
 } from "./spans.ts";
 
@@ -108,6 +109,10 @@ test("the refinement uses the explicit fallback even when the state can name the
 });
 
 function invalidConsumers(tracer: Tracer, raw: api.Tracer, initial: WorkerTaskRunSpanByStateAttributes) {
+  const updateAttempt = (span: WorkerTaskRunSpan) => span.setAttributes({ taskAttempt: 3 });
+  const retry = startWorkerTaskRetrySpanByState(tracer, { taskState: "queued", taskAttempt: 2 });
+  // @ts-expect-error A retry cannot accept the base span's late attempt update.
+  updateAttempt(retry);
   // @ts-expect-error The refinement requires the attempt at start.
   startWorkerTaskRetrySpanByState(tracer, { taskState: "queued" });
   // @ts-expect-error Choosing the fallback does not relax the refinement.

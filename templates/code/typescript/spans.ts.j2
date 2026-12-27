@@ -63,7 +63,7 @@ export type {{ type }}LateAttributes = {
 };
 
 export type {{ type }} = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: {{ type }}LateAttributes): void;
+  readonly setAttributes: (attributes: {{ type }}LateAttributes) => void;
 };
 {% else %}
 

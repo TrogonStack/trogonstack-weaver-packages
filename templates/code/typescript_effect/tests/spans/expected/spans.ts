@@ -1,9 +1,32 @@
 // Generated from a semantic convention registry. Do not edit.
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+
+// Effect passes annotations to the tracer before applying span attributes.
+export const SpanStart = Context.Reference<{
+  readonly attributes: Readonly<Record<string, unknown>>;
+  readonly lateKeys: readonly string[];
+} | undefined>("trogonstack/weaver/SpanStart", { defaultValue: () => undefined });
+
+function annotateCurrentSpan(values: Record<string, unknown>) {
+  return Effect.match(Effect.currentSpan, {
+    onFailure: () => undefined,
+    onSuccess: (span) => {
+      const start = Context.get(span.annotations, SpanStart);
+      for (const [key, value] of Object.entries(values)) {
+        if (!start || start.lateKeys.includes(key)) span.attribute(key, value);
+      }
+    },
+  });
+}
 
 export function withWorkerIdleSpan() {
   return Effect.withSpan<[]>("worker.idle", {
     kind: "internal",
+    annotations: Context.make(SpanStart, {
+      attributes: {},
+      lateKeys: [],
+    }),
   });
 }
 
@@ -30,6 +53,10 @@ export function withWorkerTaskRetrySpanByState(attributes: WorkerTaskRetrySpanBy
   values["worker.task.state"] = attributes.taskState;
   return Effect.withSpan<[]>("run " + String(attributes.taskState), {
     kind: "client",
+    annotations: Context.make(SpanStart, {
+      attributes: values,
+      lateKeys: ["remote.status", "worker.tags"],
+    }),
     attributes: values,
   });
 }
@@ -57,6 +84,10 @@ export function withWorkerTaskRetrySpanFallback(attributes: WorkerTaskRetrySpanF
   values["worker.task.state"] = attributes.taskState;
   return Effect.withSpan<[]>("run", {
     kind: "client",
+    annotations: Context.make(SpanStart, {
+      attributes: values,
+      lateKeys: ["remote.status", "worker.tags"],
+    }),
     attributes: values,
   });
 }
@@ -77,7 +108,7 @@ export function annotateWorkerTaskRetrySpan(attributes: WorkerTaskRetrySpanLateA
   if (attributes.tags !== undefined) {
     values["worker.tags"] = [...attributes.tags];
   }
-  return Effect.annotateCurrentSpan(values);
+  return annotateCurrentSpan(values);
 }
 
 export type WorkerTaskRunSpanByStateAttributes = {
@@ -105,6 +136,10 @@ export function withWorkerTaskRunSpanByState(attributes: WorkerTaskRunSpanByStat
   values["worker.task.state"] = attributes.taskState;
   return Effect.withSpan<[]>("run " + String(attributes.taskState), {
     kind: "client",
+    annotations: Context.make(SpanStart, {
+      attributes: values,
+      lateKeys: ["remote.status", "worker.tags", "worker.task.attempt"],
+    }),
     attributes: values,
   });
 }
@@ -134,6 +169,10 @@ export function withWorkerTaskRunSpanFallback(attributes: WorkerTaskRunSpanFallb
   values["worker.task.state"] = attributes.taskState;
   return Effect.withSpan<[]>("run", {
     kind: "client",
+    annotations: Context.make(SpanStart, {
+      attributes: values,
+      lateKeys: ["remote.status", "worker.tags", "worker.task.attempt"],
+    }),
     attributes: values,
   });
 }
@@ -157,5 +196,5 @@ export function annotateWorkerTaskRunSpan(attributes: WorkerTaskRunSpanLateAttri
   if (attributes.taskAttempt !== undefined) {
     values["worker.task.attempt"] = attributes.taskAttempt;
   }
-  return Effect.annotateCurrentSpan(values);
+  return annotateCurrentSpan(values);
 }
