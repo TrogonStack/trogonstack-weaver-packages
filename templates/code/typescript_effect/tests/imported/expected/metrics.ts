@@ -31,3 +31,25 @@ export function updateSampleImported(
     value,
   );
 }
+
+export type WorkerRequestsAttributes = {
+  readonly genAiProviderName: "openai" | "other";
+};
+
+const workerRequests = Metric.counter("worker.requests", {
+  description: "Number of requests sent to a model provider.",
+  attributes: { unit: "{request}" },
+  incremental: true,
+});
+
+export function updateWorkerRequests(
+  value: number,
+  attributes: WorkerRequestsAttributes,
+) {
+  return Metric.update(
+    Metric.withAttributes(workerRequests, {
+      "gen_ai.provider.name": attributes.genAiProviderName,
+    }),
+    value,
+  );
+}

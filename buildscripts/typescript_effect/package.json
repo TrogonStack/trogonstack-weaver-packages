@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@opentelemetry/semantic-conventions": "1.45.0",
     "@types/node": "24.19.2",
     "effect": "4.0.5",
     "typescript": "7.0.2"

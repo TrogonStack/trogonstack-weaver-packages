@@ -32,3 +32,16 @@ attributes:
   brief: Remote port.
   examples:
   - 443
+- key: gen_ai.provider.name
+  type:
+    members:
+    - id: openai
+      value: openai
+      stability: development
+      brief: OpenAI.
+    - id: other
+      value: other
+      stability: development
+      brief: Another provider.
+  stability: development
+  brief: The model provider.
