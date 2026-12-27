@@ -37,6 +37,18 @@ does and the params it accepts.
 - [Effect TypeScript metrics](templates/code/typescript_effect/README.md)
 - [Native k6 metrics](templates/code/k6/README.md)
 
+### Why the generators omit span events
+
+No generator exposes span event methods. OpenTelemetry is
+[phasing out the span event API](https://opentelemetry.io/blog/2026/deprecating-span-events/)
+so instrumentation can use one API for events. The Go and Rust generators
+emit registry events as named log records. Pass the active span context to
+the emitter to correlate the record with its trace. Set the span status
+separately when the operation fails.
+
+See the migration examples for [Go](templates/code/go/README.md#migrating-from-span-events)
+and [Rust](templates/code/rust/README.md#migrating-from-span-events).
+
 ## Using a package
 
 Weaver accepts a Git repository as a template or policy location, in the form

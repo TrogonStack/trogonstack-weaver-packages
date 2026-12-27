@@ -377,10 +377,9 @@ only `<Name>StartAttr`, which the starter accepts, while every other option
 returns `<Name>Attr`, which `SetAttributes` also accepts after the span started.
 A span with more than one starter has a start type for each starter in place of
 `<Name>StartAttr`, as the section on name templates below shows.
-`<Name>` also has `End`, `SpanContext`, `IsRecording`, and `SetStatus`. A span
-with late attributes also has `AddEvent`, `AddLink`, and `RecordError`, which
-take the same `<Name>Attr` options as `SetAttributes`, while one without takes
-no attributes there. A span with a typed `<Name>Name` also has `SetName`, and a
+`<Name>` also has `End`, `SpanContext`, `IsRecording`, `SetStatus`, and `AddLink`.
+When the span has late attributes, `AddLink` accepts the same `<Name>Attr`
+options as `SetAttributes`. A span with a typed `<Name>Name` also has `SetName`, and a
 span named from its templates has none, so its name stays derived. The zero
 `<Name>` records nothing.
 
@@ -500,6 +499,32 @@ ctx, span := heartbeatspan.Start(ctx, tracer, heartbeatspan.Name{}, heartbeatatt
 defer span.End()
 ```
 
+### Migrating from span events
+
+Generated spans do not support `AddEvent` or `RecordError`.
+OpenTelemetry is phasing out the span event API.
+[OpenTelemetry recommends named log events](https://opentelemetry.io/blog/2026/deprecating-span-events/)
+for new instrumentation. Declare the event in the registry and call its
+[generated emitter](#events) with the context returned by the span starter.
+The Logs SDK uses that context to attach the trace ID and span ID to the
+record. Configure a logger provider and log export to receive these events.
+
+For a registry that declares an `exception` event, replace `span.RecordError(err)`
+with an exception log. If the operation failed, also set the span status.
+Logging an exception alone does not change the status.
+
+```go
+ctx, span := heartbeatspan.Start(ctx, tracer, heartbeatspan.Name{}, heartbeatattr.NewSequence(1))
+defer span.End()
+
+if err := heartbeat(ctx); err != nil {
+    exceptionevent.Emit(ctx, logger, exceptionattr.NewType(fmt.Sprintf("%T", err)),
+        exceptionevent.WithSeverity(log.SeverityError))
+    span.SetStatus(codes.Error, "heartbeat failed")
+    return err
+}
+```
+
 ### Events
 
 Each event becomes an `Emit<Name>` function that emits it as a log record
@@ -586,8 +611,8 @@ since the registry does not pass an attribute's deprecation on to its members
 ### Not generated
 
 An event body has no registry form, so events are emitted without one. Span
-events and links have no registry form either, so `AddEvent` and `AddLink`
-take only the span's declared late attributes.
+links have no registry form either, so `AddLink` accepts only the span's
+declared late attributes.
 Attribute `examples` and an attribute's `entity_associations` are not
 rendered either, since neither has a Go API counterpart.
 
@@ -852,12 +877,12 @@ or is tied to no schema, when:
 | `params`                              | Custom root package, root description, import path, header, `vendor_prefixes`, and `exclude_deprecated`.                                                                                      |
 | `root_package_from_import_path`       | The root package named after `import_path`.                                                                                                                                                   |
 | `root_package_version_segment`        | A version element at the end of `import_path` skipped in the root package name.                                                                                                               |
-| `spans`                               | Derived and typed span names, every kind of option, deprecation, refinements, cross-namespace references, and a tracer with no meter package.                                                 |
+| `spans`                               | Typed and derived span names, options, deprecation, refinements, cross-namespace references, and a tracer without a meter package.                                                            |
 | `events`                              | Required and optional attributes, opt-in and deprecated events, a refinement, cross-namespace references, and a logger with no meter package.                                                 |
 | `entities`                            | Required and optional identity and description attributes, a deprecated opt-in attribute, and a refinement that adds a required attribute.                                                    |
 | `histogram_boundaries_by_unit`        | A histogram's unit resolving to default boundaries, a refinement keeping them, explicit boundaries overriding them, and a unit with none.                                                     |
 | `histogram_boundaries_by_unit_params` | `histogram_boundaries_by_unit` replaced by a param, covering a custom unit and opting a unit out of the built-in default.                                                                     |
-| `no_namespace`                        | A span, an event, and an entity whose name or type has a single segment, rendering unprefixed in their own package.                                                                           |
+| `no_namespace`                        | Single-segment names, spans without event methods, and an exception log correlated with a failed span.                                                                                        |
 | `error_*`                             | Each case fails generation with one of the errors above.                                                                                                                                      |
 
 Run them with `mise run weaver:test:templates`, and compile their expected

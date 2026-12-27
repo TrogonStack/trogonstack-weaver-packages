@@ -151,19 +151,9 @@ func (s TaskDispatch) SetAttributes(attrs ...TaskDispatchAttr) {
 	s.raw().SetAttributes(s.lateAttrs(attrs)...)
 }
 
-// AddEvent adds an event called name to the span, with attrs.
-func (s TaskDispatch) AddEvent(name string, attrs ...TaskDispatchAttr) {
-	s.raw().AddEvent(name, trace.WithAttributes(s.lateAttrs(attrs)...))
-}
-
 // AddLink links the span to sc, with attrs.
 func (s TaskDispatch) AddLink(sc trace.SpanContext, attrs ...TaskDispatchAttr) {
 	s.raw().AddLink(trace.Link{SpanContext: sc, Attributes: s.lateAttrs(attrs)})
-}
-
-// RecordError records err as an exception event on the span, with attrs.
-func (s TaskDispatch) RecordError(err error, attrs ...TaskDispatchAttr) {
-	s.raw().RecordError(err, trace.WithAttributes(s.lateAttrs(attrs)...))
 }
 
 // SetStatus sets the status of the span.

@@ -170,19 +170,9 @@ func (s UpstreamRequest) SetAttributes(attrs ...UpstreamRequestAttr) {
 	s.raw().SetAttributes(s.lateAttrs(attrs)...)
 }
 
-// AddEvent adds an event called name to the span, with attrs.
-func (s UpstreamRequest) AddEvent(name string, attrs ...UpstreamRequestAttr) {
-	s.raw().AddEvent(name, trace.WithAttributes(s.lateAttrs(attrs)...))
-}
-
 // AddLink links the span to sc, with attrs.
 func (s UpstreamRequest) AddLink(sc trace.SpanContext, attrs ...UpstreamRequestAttr) {
 	s.raw().AddLink(trace.Link{SpanContext: sc, Attributes: s.lateAttrs(attrs)})
-}
-
-// RecordError records err as an exception event on the span, with attrs.
-func (s UpstreamRequest) RecordError(err error, attrs ...UpstreamRequestAttr) {
-	s.raw().RecordError(err, trace.WithAttributes(s.lateAttrs(attrs)...))
 }
 
 // SetStatus sets the status of the span.

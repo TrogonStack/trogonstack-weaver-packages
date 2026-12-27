@@ -94,19 +94,9 @@ func (s Span) SetAttributes(attrs ...Attr) {
 	s.raw().SetAttributes(s.lateAttrs(attrs)...)
 }
 
-// AddEvent adds an event called name to the span, with attrs.
-func (s Span) AddEvent(name string, attrs ...Attr) {
-	s.raw().AddEvent(name, trace.WithAttributes(s.lateAttrs(attrs)...))
-}
-
 // AddLink links the span to sc, with attrs.
 func (s Span) AddLink(sc trace.SpanContext, attrs ...Attr) {
 	s.raw().AddLink(trace.Link{SpanContext: sc, Attributes: s.lateAttrs(attrs)})
-}
-
-// RecordError records err as an exception event on the span, with attrs.
-func (s Span) RecordError(err error, attrs ...Attr) {
-	s.raw().RecordError(err, trace.WithAttributes(s.lateAttrs(attrs)...))
 }
 
 // SetName sets the name of the span. An empty Name, including the zero one,

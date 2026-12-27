@@ -320,10 +320,9 @@ names stay borrowed and owned names move into the span.
 All starter attributes are present before sampling. Sampling-relevant
 attributes appear only in the start attribute enum. The separate late attribute
 enum is accepted by `set_attributes`. The wrapper exposes `end`,
-`end_with_timestamp`, `record_error`, `set_status`, `span_context`, and
-`is_recording`. Events and links take the late attribute enum, so
-`add_event`, `add_event_with_timestamp`, and `add_link` accept only declared
-attributes. A span with no late attributes takes none. `update_name` is emitted
+`end_with_timestamp`, `set_status`, `span_context`, and `is_recording`.
+The `add_link` method accepts only declared late attributes.
+A span with no late attributes takes none. `update_name` is emitted
 for spans with a typed `Name` and is absent when the name is derived from
 templates. The generated tracer and span wrappers retain the provider's
 concrete types. In type signatures, supply the span type parameter, for
@@ -361,7 +360,7 @@ span.in_scope(&parent, async |active| {
 ```
 
 The active handle accepts only that span's late attributes and exposes
-`set_status` and `record_error`. Completing or dropping the future ends the
+`set_status`. Completing or dropping the future ends the
 span even if another task retains a context clone. For related tasks, capture
 the current context before spawning with
 `opentelemetry::context::FutureExt::with_current_context`. See the
@@ -389,6 +388,23 @@ Each `with_link` adds a `SpanContext` without attributes. Invalid contexts
 are filtered before sampling. A later `add_link` cannot affect an earlier
 sampling decision. The [consumer test](tests/spans/tests/start.rs) checks
 the sampler inputs and both exported timestamps.
+
+#### Migrating from span events
+
+OpenTelemetry is phasing out the span event API. Generated spans do not
+support `add_event`, `add_event_with_timestamp`, or `record_error`. The active
+handle in `in_scope` also omits `record_error`.
+
+[OpenTelemetry recommends named log events](https://opentelemetry.io/blog/2026/deprecating-span-events/)
+for new instrumentation. Declare the event in your registry and call its
+[generated emitter](#events) with the span's context. Inside `in_scope`, pass
+`&Context::current()` to correlate the log with the active span. Use the
+emitter's timestamp option to preserve an explicit event time.
+
+For an exception, emit a registered exception event through your logger.
+If the operation failed, also call `set_status` with
+`opentelemetry::trace::Status::error("operation failed")`. Logging an
+exception alone does not change the span status.
 
 ### Events
 
@@ -555,9 +571,8 @@ Namespace segments must be lowercase and may contain digits and underscores.
 
 Conditional requirements remain options because Rust cannot prove registry
 conditions. An event body has no registry form, so events are emitted without
-one. Span events and links have no registry form either, so `add_event`,
-`add_event_with_timestamp`, and `add_link` take only the span's declared late
-attributes. Template and `any` attribute types are not generated.
+one. Span links have no registry form either, so `add_link` accepts only
+the span's declared late attributes. Template and `any` attribute types are not generated.
 
 ## Validate a change
 

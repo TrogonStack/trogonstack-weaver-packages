@@ -269,19 +269,9 @@ func (s NameArrays) IsRecording() bool {
 	return s.raw().IsRecording()
 }
 
-// AddEvent adds an event called name to the span.
-func (s NameArrays) AddEvent(name string) {
-	s.raw().AddEvent(name)
-}
-
 // AddLink links the span to sc.
 func (s NameArrays) AddLink(sc trace.SpanContext) {
 	s.raw().AddLink(trace.Link{SpanContext: sc})
-}
-
-// RecordError records err as an exception event on the span.
-func (s NameArrays) RecordError(err error) {
-	s.raw().RecordError(err)
 }
 
 // SetStatus sets the status of the span.
@@ -350,19 +340,9 @@ func (s NameAttempt) IsRecording() bool {
 	return s.raw().IsRecording()
 }
 
-// AddEvent adds an event called name to the span.
-func (s NameAttempt) AddEvent(name string) {
-	s.raw().AddEvent(name)
-}
-
 // AddLink links the span to sc.
 func (s NameAttempt) AddLink(sc trace.SpanContext) {
 	s.raw().AddLink(trace.Link{SpanContext: sc})
-}
-
-// RecordError records err as an exception event on the span.
-func (s NameAttempt) RecordError(err error) {
-	s.raw().RecordError(err)
 }
 
 // SetStatus sets the status of the span.
@@ -421,19 +401,9 @@ func (s NameFloat) IsRecording() bool {
 	return s.raw().IsRecording()
 }
 
-// AddEvent adds an event called name to the span.
-func (s NameFloat) AddEvent(name string) {
-	s.raw().AddEvent(name)
-}
-
 // AddLink links the span to sc.
 func (s NameFloat) AddLink(sc trace.SpanContext) {
 	s.raw().AddLink(trace.Link{SpanContext: sc})
-}
-
-// RecordError records err as an exception event on the span.
-func (s NameFloat) RecordError(err error) {
-	s.raw().RecordError(err)
 }
 
 // SetStatus sets the status of the span.
@@ -492,19 +462,9 @@ func (s NameIndices) IsRecording() bool {
 	return s.raw().IsRecording()
 }
 
-// AddEvent adds an event called name to the span.
-func (s NameIndices) AddEvent(name string) {
-	s.raw().AddEvent(name)
-}
-
 // AddLink links the span to sc.
 func (s NameIndices) AddLink(sc trace.SpanContext) {
 	s.raw().AddLink(trace.Link{SpanContext: sc})
-}
-
-// RecordError records err as an exception event on the span.
-func (s NameIndices) RecordError(err error) {
-	s.raw().RecordError(err)
 }
 
 // SetStatus sets the status of the span.
@@ -578,19 +538,9 @@ func (s QueueDrain) IsRecording() bool {
 	return s.raw().IsRecording()
 }
 
-// AddEvent adds an event called name to the span.
-func (s QueueDrain) AddEvent(name string) {
-	s.raw().AddEvent(name)
-}
-
 // AddLink links the span to sc.
 func (s QueueDrain) AddLink(sc trace.SpanContext) {
 	s.raw().AddLink(trace.Link{SpanContext: sc})
-}
-
-// RecordError records err as an exception event on the span.
-func (s QueueDrain) RecordError(err error) {
-	s.raw().RecordError(err)
 }
 
 // SetName sets the name of the span. An empty QueueDrainName, including the
@@ -766,19 +716,9 @@ func (s TaskClaim) SetAttributes(attrs ...TaskClaimAttr) {
 	s.raw().SetAttributes(s.lateAttrs(attrs)...)
 }
 
-// AddEvent adds an event called name to the span, with attrs.
-func (s TaskClaim) AddEvent(name string, attrs ...TaskClaimAttr) {
-	s.raw().AddEvent(name, trace.WithAttributes(s.lateAttrs(attrs)...))
-}
-
 // AddLink links the span to sc, with attrs.
 func (s TaskClaim) AddLink(sc trace.SpanContext, attrs ...TaskClaimAttr) {
 	s.raw().AddLink(trace.Link{SpanContext: sc, Attributes: s.lateAttrs(attrs)})
-}
-
-// RecordError records err as an exception event on the span, with attrs.
-func (s TaskClaim) RecordError(err error, attrs ...TaskClaimAttr) {
-	s.raw().RecordError(err, trace.WithAttributes(s.lateAttrs(attrs)...))
 }
 
 // SetStatus sets the status of the span.
@@ -1006,19 +946,9 @@ func (s TaskDispatch) SetAttributes(attrs ...TaskDispatchAttr) {
 	s.raw().SetAttributes(s.lateAttrs(attrs)...)
 }
 
-// AddEvent adds an event called name to the span, with attrs.
-func (s TaskDispatch) AddEvent(name string, attrs ...TaskDispatchAttr) {
-	s.raw().AddEvent(name, trace.WithAttributes(s.lateAttrs(attrs)...))
-}
-
 // AddLink links the span to sc, with attrs.
 func (s TaskDispatch) AddLink(sc trace.SpanContext, attrs ...TaskDispatchAttr) {
 	s.raw().AddLink(trace.Link{SpanContext: sc, Attributes: s.lateAttrs(attrs)})
-}
-
-// RecordError records err as an exception event on the span, with attrs.
-func (s TaskDispatch) RecordError(err error, attrs ...TaskDispatchAttr) {
-	s.raw().RecordError(err, trace.WithAttributes(s.lateAttrs(attrs)...))
 }
 
 // SetStatus sets the status of the span.
@@ -1195,19 +1125,9 @@ func (s TaskRun) SetAttributes(attrs ...TaskRunAttr) {
 	s.raw().SetAttributes(s.lateAttrs(attrs)...)
 }
 
-// AddEvent adds an event called name to the span, with attrs.
-func (s TaskRun) AddEvent(name string, attrs ...TaskRunAttr) {
-	s.raw().AddEvent(name, trace.WithAttributes(s.lateAttrs(attrs)...))
-}
-
 // AddLink links the span to sc, with attrs.
 func (s TaskRun) AddLink(sc trace.SpanContext, attrs ...TaskRunAttr) {
 	s.raw().AddLink(trace.Link{SpanContext: sc, Attributes: s.lateAttrs(attrs)})
-}
-
-// RecordError records err as an exception event on the span, with attrs.
-func (s TaskRun) RecordError(err error, attrs ...TaskRunAttr) {
-	s.raw().RecordError(err, trace.WithAttributes(s.lateAttrs(attrs)...))
 }
 
 // SetStatus sets the status of the span.

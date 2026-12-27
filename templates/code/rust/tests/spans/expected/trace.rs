@@ -15,10 +15,6 @@ pub mod active {
         pub fn set_status(&self, status: ::opentelemetry::trace::Status) {
             self.context.span().set_status(status);
         }
-
-        pub fn record_error(&self, error: &dyn ::std::error::Error) {
-            self.context.span().record_error(error);
-        }
     }
 
     impl<A: Into<KeyValue>> ActiveSpan<A> {
@@ -130,14 +126,7 @@ impl<S: ::opentelemetry::trace::Span> MyappNameApostrophe<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, ::std::vec::Vec::new());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, ::std::vec::Vec::new());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, ::std::vec::Vec::new());
     }
@@ -180,14 +169,7 @@ impl<S: ::opentelemetry::trace::Span> MyappNameArrays<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, ::std::vec::Vec::new());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, ::std::vec::Vec::new());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, ::std::vec::Vec::new());
     }
@@ -230,14 +212,7 @@ impl<S: ::opentelemetry::trace::Span> MyappNameBackslash<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, ::std::vec::Vec::new());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, ::std::vec::Vec::new());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, ::std::vec::Vec::new());
     }
@@ -280,14 +255,7 @@ impl<S: ::opentelemetry::trace::Span> MyappNameControl<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, ::std::vec::Vec::new());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, ::std::vec::Vec::new());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, ::std::vec::Vec::new());
     }
@@ -330,14 +298,7 @@ impl<S: ::opentelemetry::trace::Span> MyappNameFloat<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, ::std::vec::Vec::new());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, ::std::vec::Vec::new());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, ::std::vec::Vec::new());
     }
@@ -395,17 +356,10 @@ impl<S: ::opentelemetry::trace::Span> MyappNameStatic<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
     pub fn update_name(&mut self, name: MyappNameStaticName) {
         let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed(MyappNameStatic::NAME) } else { name.0 };
         ::opentelemetry::trace::Span::update_name(&mut self.span, name);
-    }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, ::std::vec::Vec::new());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, ::std::vec::Vec::new());
     }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, ::std::vec::Vec::new());
@@ -446,14 +400,7 @@ impl<S: ::opentelemetry::trace::Span> MyappNameUnicode<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, ::std::vec::Vec::new());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, ::std::vec::Vec::new());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, ::std::vec::Vec::new());
     }
@@ -513,17 +460,10 @@ impl<S: ::opentelemetry::trace::Span> MyappQueueDrain<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
     pub fn update_name(&mut self, name: MyappQueueDrainName) {
         let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed(MyappQueueDrain::NAME) } else { name.0 };
         ::opentelemetry::trace::Span::update_name(&mut self.span, name);
-    }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, ::std::vec::Vec::new());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, ::std::vec::Vec::new());
     }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, ::std::vec::Vec::new());
@@ -615,14 +555,7 @@ impl<S: ::opentelemetry::trace::Span> MyappTaskDispatch<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, attributes: impl IntoIterator<Item = MyappTaskDispatchAttr>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskDispatchStartAttr::from(attribute))).collect());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime, attributes: impl IntoIterator<Item = MyappTaskDispatchAttr>) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskDispatchStartAttr::from(attribute))).collect());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext, attributes: impl IntoIterator<Item = MyappTaskDispatchAttr>) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskDispatchStartAttr::from(attribute))).collect());
     }
@@ -730,14 +663,7 @@ impl<S: ::opentelemetry::trace::Span> MyappTaskRetry<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, attributes: impl IntoIterator<Item = MyappTaskRetryAttr>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskRetryStartAttr::from(attribute))).collect());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime, attributes: impl IntoIterator<Item = MyappTaskRetryAttr>) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskRetryStartAttr::from(attribute))).collect());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext, attributes: impl IntoIterator<Item = MyappTaskRetryAttr>) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskRetryStartAttr::from(attribute))).collect());
     }
@@ -849,14 +775,7 @@ impl<S: ::opentelemetry::trace::Span> MyappTaskRun<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, attributes: impl IntoIterator<Item = MyappTaskRunAttr>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskRunStartAttr::from(attribute))).collect());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime, attributes: impl IntoIterator<Item = MyappTaskRunAttr>) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskRunStartAttr::from(attribute))).collect());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext, attributes: impl IntoIterator<Item = MyappTaskRunAttr>) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(MyappTaskRunStartAttr::from(attribute))).collect());
     }
@@ -964,14 +883,7 @@ impl<S: ::opentelemetry::trace::Span> WorkerTaskDispatch<S> {
     pub fn is_recording(&self) -> bool { ::opentelemetry::trace::Span::is_recording(&self.span) }
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
-    pub fn record_error(&mut self, error: &dyn ::std::error::Error) { ::opentelemetry::trace::Span::record_error(&mut self.span, error); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-    pub fn add_event(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, attributes: impl IntoIterator<Item = WorkerTaskDispatchAttr>) {
-        ::opentelemetry::trace::Span::add_event(&mut self.span, name, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(WorkerTaskDispatchStartAttr::from(attribute))).collect());
-    }
-    pub fn add_event_with_timestamp(&mut self, name: impl Into<::std::borrow::Cow<'static, str>>, timestamp: ::std::time::SystemTime, attributes: impl IntoIterator<Item = WorkerTaskDispatchAttr>) {
-        ::opentelemetry::trace::Span::add_event_with_timestamp(&mut self.span, name, timestamp, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(WorkerTaskDispatchStartAttr::from(attribute))).collect());
-    }
     pub fn add_link(&mut self, span_context: ::opentelemetry::trace::SpanContext, attributes: impl IntoIterator<Item = WorkerTaskDispatchAttr>) {
         ::opentelemetry::trace::Span::add_link(&mut self.span, span_context, attributes.into_iter().map(|attribute| ::opentelemetry::KeyValue::from(WorkerTaskDispatchStartAttr::from(attribute))).collect());
     }
