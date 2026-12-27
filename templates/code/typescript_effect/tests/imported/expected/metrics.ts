@@ -1,16 +1,10 @@
 // Generated from a semantic convention registry. Do not edit.
 import * as Metric from "effect/Metric";
 
-export const RemoteStatus = {
-  Done: "done",
-  Ready: "ready",
-} as const;
-
-export type RemoteStatus = (typeof RemoteStatus)[keyof typeof RemoteStatus];
-
 export type SampleImportedAttributes = {
   readonly remotePort?: number | undefined;
-  readonly remoteStatus: RemoteStatus;
+  readonly remotePriority?: 0 | 1 | undefined;
+  readonly remoteStatus: "ready" | "done";
 };
 
 const sampleImported = Metric.counter("sample.imported", {
@@ -29,8 +23,33 @@ export function updateSampleImported(
   if (attributes.remotePort !== undefined) {
     labels["remote.port"] = String(attributes.remotePort);
   }
+  if (attributes.remotePriority !== undefined) {
+    labels["remote.priority"] = String(attributes.remotePriority);
+  }
   return Metric.update(
     Metric.withAttributes(sampleImported, labels),
+    value,
+  );
+}
+
+export type WorkerRequestsAttributes = {
+  readonly genAiProviderName: "openai" | "other";
+};
+
+const workerRequests = Metric.counter("worker.requests", {
+  description: "Number of requests sent to a model provider.",
+  attributes: { unit: "{request}" },
+  incremental: true,
+});
+
+export function updateWorkerRequests(
+  value: number,
+  attributes: WorkerRequestsAttributes,
+) {
+  return Metric.update(
+    Metric.withAttributes(workerRequests, {
+      "gen_ai.provider.name": attributes.genAiProviderName,
+    }),
     value,
   );
 }

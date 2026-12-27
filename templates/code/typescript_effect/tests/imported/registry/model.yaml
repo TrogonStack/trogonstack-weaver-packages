@@ -8,5 +8,15 @@ metrics:
   attributes:
   - ref: remote.status
     requirement_level: required
+  - ref: remote.priority
   - ref: remote.port
   requirement_level: recommended
+- name: worker.requests
+  brief: Number of requests sent to a model provider.
+  instrument: counter
+  unit: "{request}"
+  stability: development
+  requirement_level: recommended
+  attributes:
+  - ref: gen_ai.provider.name
+    requirement_level: required

@@ -22,9 +22,8 @@ templates:
         split(".") | if length > 1 and .[0] == $namespace then .[1:] else . end
         | join(".") | identifier | .[0:1] |= ascii_downcase;
       def valid_attribute: test("^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$");
-      def enum_definition($o):
+      def enum_definition:
         .key as $key
-        | .type.members = (.type.members | kept($o))
         | .type.members |= map(. + {identifier: (.id | identifier)})
         | if (.type.members | any((.id | valid_attribute | not) or (.identifier | test("^[A-Za-z][A-Za-z0-9]*$") | not)))
           then error("attribute \($key) has an enum member that cannot become a TypeScript identifier") else . end
@@ -36,19 +35,25 @@ templates:
         elif any(.[]; type != "number" or isinfinite or isnan) then error("metric \($name) requires finite numeric histogram boundaries")
         elif . as $b | any(range(1; length); $b[.] <= $b[. - 1]) then error("metric \($name) requires strictly increasing histogram boundaries")
         else . end;
-      def attr_type($o):
+      def attr_type($o; $local):
         .key as $key
         | if (.type | type) == "object" then
             (.type.members // [] | kept($o)) as $members
             | if ($members | length) == 0 then error("attribute \($key) has no supported enum members")
-              elif ($members | all(.value | type == "string" or type == "boolean" or type == "number"))
-              then (.key | identifier)
-              else error("attribute \($key) has unsupported enum values") end
-          elif .type == "string" then "string"
-          elif .type == "int" or .type == "double" then "number"
-          elif .type == "boolean" then "boolean"
+              elif ($members | any(.value | type != "string" and type != "boolean" and type != "number"))
+              then error("attribute \($key) has unsupported enum values")
+              elif ($local | any(. == $key)) then
+                .type.members = $members | {ts_type: ($key | identifier), enum: enum_definition}
+              elif ($members | map(.value | type) | unique | length) > 1 then
+                error("imported attribute \($key) has enum members of more than one value type")
+              else {ts_type: ($members | map(.value | tojson) | join(" | "))} end
+            | .string_value = ($members | all(.value | type == "string"))
+          elif .type == "string" then {ts_type: "string", string_value: true}
+          elif .type == "int" or .type == "double" then {ts_type: "number"}
+          elif .type == "boolean" then {ts_type: "boolean"}
           else error("attribute \($key) has an unsupported Effect attribute type") end;
       {v2: true, exclude_deprecated: $exclude_deprecated, stable_only: $stable_only} as $opts
+      | (semconv_grouped_attributes($opts) | map(.attributes) | add // [] | map(.key)) as $local
       | (.registry.metrics // [] | map({key: .name, value: .}) | from_entries) as $bases
       | if (.refinements.metrics // [] | any(. as $r | .id != .name or (del(.id, .provenance) != ($bases[$r.name] | del(.provenance)))))
         then error("metric refinements are not supported by the Effect template") else . end
@@ -72,15 +77,13 @@ templates:
           | .attributes = ((.attributes // []) | sort_by(.key) | map(
               .key as $key
               | if (.key | valid_attribute | not) then error("attribute \($key) cannot become a TypeScript field") else . end
-              | . + {ts_type: attr_type($opts), field: (.key | field_name($namespace))}
+              | . + attr_type($opts; $local) + {field: (.key | field_name($namespace))}
               | if (.field | test("^[A-Za-z][A-Za-z0-9]*$") | not)
                 then error("attribute \($key) cannot become a TypeScript field") else . end
               | if (.field as $field | ["constructor", "toString", "toLocaleString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__"] | index($field)) != null
                 then error("attribute \($key) becomes an Object.prototype field") else . end
-              | if (.type | type) == "object" then . + {enum: enum_definition($opts)} else . end
               | if .key == "__proto__"
-                then error("attribute __proto__ is not supported by the Effect template") else . end
-              | .string_value = (.type == "string" or (.enum != null and (.enum.members | all(.value | type == "string"))))))
+                then error("attribute __proto__ is not supported by the Effect template") else . end))
           | if (.attributes | group_by(.field) | any(length > 1))
             then error("metric \($name) has colliding attribute field identifiers") else . end
           | if (.attributes | any(.key == "unit" or .key == "time_unit"))

@@ -63,11 +63,18 @@ from other namespaces retain theirs: `auth.method` becomes `authMethod`.
 Colliding field names and fields that shadow JavaScript object-prototype members
 fail generation.
 
-Scalar strings, numbers, booleans, and enums are supported. Enum attributes
-export a shared constant object and value type named after their full key:
+Scalar strings, numbers, booleans, and enums are supported. For each local enum,
+the template exports a shared constant object and value type named after the
+full attribute key.
 `worker.result` becomes `WorkerResult`, with members such as
 `WorkerResult.Success`. Callers can use those constants without spelling wire
-values. Each enum is shared across metrics using that attribute.
+values. Metrics that use the same local attribute share its enum.
+
+For an enum from a dependency registry, the generated field uses a literal
+union such as `"ready" | "done"`. The module exports no object or named type
+for that enum. Import constants from the dependency's package in your
+application and pass them directly to the update helper. TypeScript checks
+that each value belongs to the union.
 
 Helpers pass string values through directly, convert numeric and boolean values
 to string labels, and omit undefined optional attributes. Attribute arrays are
