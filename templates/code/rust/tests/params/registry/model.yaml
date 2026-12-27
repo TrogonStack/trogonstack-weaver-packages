@@ -50,6 +50,10 @@ spans:
       note: "`invoice {acme.billing.invoice.id}`"
       templates:
         - "invoice {acme.billing.invoice.id}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_invoice: "invoice {acme.billing.invoice.id}"
     attributes:
       - ref: acme.billing.invoice.id
         requirement_level: required

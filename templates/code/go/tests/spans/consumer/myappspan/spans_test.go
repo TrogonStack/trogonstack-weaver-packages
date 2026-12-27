@@ -173,7 +173,7 @@ func TestEmptySpanNameFallsBackToTheSpanType(t *testing.T) {
 	}
 }
 
-func TestStartTaskRunByStateNamesTheSpanFromTheStateTemplateFirst(t *testing.T) {
+func TestStartTaskRunByStateNamesTheSpanFromTheStateTemplate(t *testing.T) {
 	tests := []struct {
 		name  string
 		state myappattr.TaskState
@@ -181,12 +181,8 @@ func TestStartTaskRunByStateNamesTheSpanFromTheStateTemplateFirst(t *testing.T) 
 		want  string
 	}{
 		{"state set", myappattr.TaskStateDone, []myappspan.TaskRunByStateStartAttr{myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-9"))}, "run done"},
-		{"other enum member falls back to the task ID", myappattr.TaskStateOther, []myappspan.TaskRunByStateStartAttr{myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-9"))}, "run t-9"},
-		{"zero enum falls back to the task ID", myappattr.TaskState{}, []myappspan.TaskRunByStateStartAttr{myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-9"))}, "run t-9"},
-		{"last optional attribute wins", myappattr.TaskStateOther, []myappspan.TaskRunByStateStartAttr{myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-9")), myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-10"))}, "run t-10"},
-		{"other enum member and empty task ID", myappattr.TaskStateOther, []myappspan.TaskRunByStateStartAttr{myappspan.WithTaskRunTaskID(myappattr.NewTaskID(""))}, "myapp.task.run"},
-		{"other enum member and no task ID", myappattr.TaskStateOther, nil, "myapp.task.run"},
-		{"zero enum and no task ID", myappattr.TaskState{}, nil, "myapp.task.run"},
+		{"other enum member", myappattr.TaskStateOther, []myappspan.TaskRunByStateStartAttr{myappspan.WithTaskRunTaskID(myappattr.NewTaskID("t-9"))}, "run _OTHER"},
+		{"zero enum", myappattr.TaskState{}, nil, "run "},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -202,7 +198,7 @@ func TestStartTaskRunByStateNamesTheSpanFromTheStateTemplateFirst(t *testing.T) 
 	}
 }
 
-func TestStartTaskRunByTaskIDNamesTheSpanFromTheTaskIDTemplateFirst(t *testing.T) {
+func TestStartTaskRunByTaskIDNamesTheSpanFromTheTaskIDTemplate(t *testing.T) {
 	tests := []struct {
 		name   string
 		taskID string
@@ -210,9 +206,7 @@ func TestStartTaskRunByTaskIDNamesTheSpanFromTheTaskIDTemplateFirst(t *testing.T
 		want   string
 	}{
 		{"task ID set", "t-9", myappattr.TaskStateDone, "run t-9"},
-		{"empty task ID falls back to the state", "", myappattr.TaskStateQueued, "run queued"},
-		{"empty task ID and other enum member", "", myappattr.TaskStateOther, "myapp.task.run"},
-		{"empty task ID and zero enum", "", myappattr.TaskState{}, "myapp.task.run"},
+		{"empty task ID", "", myappattr.TaskStateQueued, "run "},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -228,7 +222,7 @@ func TestStartTaskRunByTaskIDNamesTheSpanFromTheTaskIDTemplateFirst(t *testing.T
 	}
 }
 
-func TestTaskRunStartersAcceptOneQueueNameOptionAndKeepTheirFallback(t *testing.T) {
+func TestTaskRunStartersAcceptOneQueueNameOptionAndKeepTheirTemplate(t *testing.T) {
 	tracer, sr := newTracer(t)
 	queueName := myappspan.WithTaskRunQueueName(myappattr.NewQueueName("reports"))
 
@@ -238,7 +232,7 @@ func TestTaskRunStartersAcceptOneQueueNameOptionAndKeepTheirFallback(t *testing.
 	byState.End()
 
 	ended := sr.Ended()
-	for index, wantName := range []string{"run queued", "myapp.task.run"} {
+	for index, wantName := range []string{"run ", "run _OTHER"} {
 		if got := ended[index].Name(); got != wantName {
 			t.Errorf("Name() of span %d = %q, want %q", index, got, wantName)
 		}
@@ -264,14 +258,14 @@ func TestSpanWithoutLateAttributesAddsLink(t *testing.T) {
 	}
 }
 
-func TestStartTaskDispatchByWorkerFallsBackToTheLiteralNameTemplate(t *testing.T) {
+func TestStartTaskDispatchByWorkerUsesTheWorkerTemplate(t *testing.T) {
 	tests := []struct {
 		name     string
 		hostName string
 		want     string
 	}{
 		{"host name set", "worker-1", "dispatch worker-1:8080"},
-		{"empty host name", "", "dispatch"},
+		{"empty host name", "", "dispatch :8080"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -304,7 +298,7 @@ func TestStartTaskDispatchFallbackNamesTheSpanFromTheLiteralTemplate(t *testing.
 	}
 }
 
-func TestTaskClaimStartersAreNamedByTheIDsDerivedFromTheirTemplates(t *testing.T) {
+func TestTaskClaimStartersUseExplicitTemplateIDs(t *testing.T) {
 	tests := []struct {
 		name  string
 		start func(context.Context, semconvtracer.Tracer) (context.Context, myappspan.TaskClaim)
@@ -313,15 +307,15 @@ func TestTaskClaimStartersAreNamedByTheIDsDerivedFromTheirTemplates(t *testing.T
 		{"by task ID", func(ctx context.Context, tracer semconvtracer.Tracer) (context.Context, myappspan.TaskClaim) {
 			return myappspan.StartTaskClaimByTaskID(ctx, tracer, myappattr.NewTaskID("t-1"))
 		}, "claim t-1"},
-		{"by task ID falls back to the host template", func(ctx context.Context, tracer semconvtracer.Tracer) (context.Context, myappspan.TaskClaim) {
+		{"empty task ID with host options", func(ctx context.Context, tracer semconvtracer.Tracer) (context.Context, myappspan.TaskClaim) {
 			return myappspan.StartTaskClaimByTaskID(ctx, tracer, myappattr.NewTaskID(""), myappspan.WithTaskClaimHostName(workerattr.NewHostName("worker-1")), myappspan.WithTaskClaimHostPort(workerattr.NewHostPort(8080)))
-		}, "claim worker-1:8080"},
+		}, "claim "},
 		{"by host name and host port", func(ctx context.Context, tracer semconvtracer.Tracer) (context.Context, myappspan.TaskClaim) {
 			return myappspan.StartTaskClaimByHostNameAndHostPort(ctx, tracer, workerattr.NewHostName("worker-1"), workerattr.NewHostPort(8080), myappspan.WithTaskClaimTaskID(myappattr.NewTaskID("t-1")))
 		}, "claim worker-1:8080"},
-		{"by host name and host port falls back to the literal template", func(ctx context.Context, tracer semconvtracer.Tracer) (context.Context, myappspan.TaskClaim) {
+		{"empty host name with port", func(ctx context.Context, tracer semconvtracer.Tracer) (context.Context, myappspan.TaskClaim) {
 			return myappspan.StartTaskClaimByHostNameAndHostPort(ctx, tracer, workerattr.NewHostName(""), workerattr.NewHostPort(8080))
-		}, "claim"},
+		}, "claim :8080"},
 		{"fallback", func(ctx context.Context, tracer semconvtracer.Tracer) (context.Context, myappspan.TaskClaim) {
 			return myappspan.StartTaskClaimFallback(ctx, tracer, myappspan.WithTaskClaimHostName(workerattr.NewHostName("worker-1")))
 		}, "claim"},

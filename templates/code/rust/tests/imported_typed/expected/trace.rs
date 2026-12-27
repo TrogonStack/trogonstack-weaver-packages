@@ -41,63 +41,39 @@ mod span_name {
     use ::std::fmt::Write as _;
 
     #[repr(Rust)]
-    pub(super) enum Part {
+    pub(super) enum Part<'a> {
         Text(&'static str),
-        Attribute(&'static str),
-        Enum(&'static str),
+        Attribute(&'a ::opentelemetry::Value),
     }
 
-    pub(super) fn select(attributes: &[::opentelemetry::KeyValue], fallback: &'static str, templates: &[&[Part]]) -> ::std::borrow::Cow<'static, str> {
-        for template in templates {
-            let Some(capacity) = capacity(attributes, template) else { continue };
-            let mut name = String::with_capacity(capacity);
-            for part in *template {
-                match part {
-                    Part::Text(text) => name.push_str(text),
-                    Part::Attribute(key) | Part::Enum(key) => {
-                        if let Some(value) = value(attributes, key) {
-                            write!(&mut name, "{value}").expect("writing a span name to String cannot fail");
-                        }
-                    }
-                }
+    pub(super) fn render(parts: &[Part<'_>]) -> ::std::borrow::Cow<'static, str> {
+        let capacity = parts.iter().map(|part| match part {
+            Part::Text(text) => text.len(),
+            Part::Attribute(value) => length(value),
+        }).sum();
+        let mut name = String::with_capacity(capacity);
+        for part in parts {
+            match part {
+                Part::Text(text) => name.push_str(text),
+                Part::Attribute(value) => write!(&mut name, "{value}").expect("writing a span name to String cannot fail"),
             }
-            return ::std::borrow::Cow::Owned(name);
         }
-        ::std::borrow::Cow::Borrowed(fallback)
+        ::std::borrow::Cow::Owned(name)
     }
 
-    fn value<'a>(attributes: &'a [::opentelemetry::KeyValue], key: &str) -> Option<&'a ::opentelemetry::Value> {
-        attributes.iter().rev().find(|attribute| attribute.key.as_str() == key).map(|attribute| &attribute.value)
-    }
-
-    fn capacity(attributes: &[::opentelemetry::KeyValue], template: &[Part]) -> Option<usize> {
-        template.iter().try_fold(0, |capacity, part| {
-            let length = match part {
-                Part::Text(text) => text.len(),
-                Part::Attribute(key) => length(value(attributes, key)?)?,
-                Part::Enum(key) => match value(attributes, key)? {
-                    ::opentelemetry::Value::String(text) if text.as_str() == "_OTHER" => return None,
-                    value => length(value)?,
-                },
-            };
-            Some(capacity + length)
-        })
-    }
-
-    fn length(value: &::opentelemetry::Value) -> Option<usize> {
+    // Reserve space for full decimal notation, including subnormal doubles.
+    fn length(value: &::opentelemetry::Value) -> usize {
         use ::opentelemetry::{Array, Value};
         match value {
-            Value::String(text) if text.as_str().is_empty() => None,
-            Value::String(text) => Some(text.as_str().len()),
-            Value::I64(_) => Some(20),
-            Value::F64(_) => Some(328),
-            Value::Bool(_) => Some(5),
-            Value::Array(Array::String(values)) if values.is_empty() => None,
-            Value::Array(Array::String(values)) => Some(values.iter().map(|value| value.as_str().len() + 3).sum::<usize>() + 2),
-            Value::Array(Array::I64(values)) => (!values.is_empty()).then(|| values.len() * 21 + 2),
-            Value::Array(Array::F64(values)) => (!values.is_empty()).then(|| values.len() * 328 + 2),
-            Value::Array(Array::Bool(values)) => (!values.is_empty()).then(|| values.len() * 6 + 2),
-            _ => Some(0),
+            Value::String(text) => text.as_str().len(),
+            Value::I64(_) => 20,
+            Value::F64(_) => 328,
+            Value::Bool(_) => 5,
+            Value::Array(Array::String(values)) => values.iter().map(|value| value.as_str().len() + 3).sum::<usize>() + 2,
+            Value::Array(Array::I64(values)) => values.len() * 21 + 2,
+            Value::Array(Array::F64(values)) => values.len() * 328 + 2,
+            Value::Array(Array::Bool(values)) => values.len() * 6 + 2,
+            _ => 0,
         }
     }
 }
@@ -133,6 +109,13 @@ impl From<MyappTaskDispatchAttr> for ::opentelemetry::KeyValue {
     fn from(value: MyappTaskDispatchAttr) -> Self {
         MyappTaskDispatchStartAttr::from(value).into()
     }
+}
+/// The name template a `myapp.task.dispatch` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum MyappTaskDispatchName {
+    /// `task {myapp.task.id} failed with {error.type}`
+    ByError,
 }
 /// Dispatch of a task.
 #[repr(transparent)]
@@ -171,12 +154,16 @@ impl MyappTaskDispatch<()> {
     pub const NAME: &'static str = "myapp.task.dispatch";
 }
 
-/// The span is named from the first of these templates whose attributes are all set, not empty, and not `_OTHER`: `task {myapp.task.id} failed with {error.type}`. Otherwise it is named `myapp.task.dispatch`.
-pub fn r#start_myapp_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#error_type: upstream::attribute::ErrorType, r#myapp_task_id: super::attribute::MyappTaskId, options: impl IntoIterator<Item = MyappTaskDispatchStartAttr>) -> MyappTaskDispatch<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#error_type), ::opentelemetry::KeyValue::from(r#myapp_task_id)].into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from)).collect();
-    let name = span_name::select(&attributes, "myapp.task.dispatch", &[
-        &[span_name::Part::Text("task "), span_name::Part::Attribute("myapp.task.id"), span_name::Part::Text(" failed with "), span_name::Part::Enum("error.type")],
-    ]);
+pub fn r#start_myapp_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappTaskDispatchName, r#error_type: upstream::attribute::ErrorType, r#myapp_task_id: super::attribute::MyappTaskId, options: impl IntoIterator<Item = MyappTaskDispatchStartAttr>) -> MyappTaskDispatch<T::Span> {
+    let options = options.into_iter();
+    let mut attributes = ::std::vec::Vec::with_capacity(2 + options.size_hint().0);
+    attributes.extend([::opentelemetry::KeyValue::from(r#error_type), ::opentelemetry::KeyValue::from(r#myapp_task_id)]);
+    let name = match name {
+        MyappTaskDispatchName::ByError => {
+            attributes.extend(options.map(::opentelemetry::KeyValue::from));
+            span_name::render(&[span_name::Part::Text("task "), span_name::Part::Attribute(&attributes[1].value), span_name::Part::Text(" failed with "), span_name::Part::Attribute(&attributes[0].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappTaskDispatch { span }
 }

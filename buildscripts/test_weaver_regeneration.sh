@@ -107,43 +107,40 @@ assert_file "${rust_case}/sibling.txt"
 pass 'Rust output removes obsolete metrics and preserves unrelated files'
 
 printf '%s\n' '-> Testing failed generation preserves existing output ...'
-cp -R "${go_case}" "${TEST_TMP}/go-before-failed-generation"
-if generate "${go_output}" \
-  -r "${GO_TESTS}/error_span_name_templates_ambiguous/registry" \
-  --v2 \
-  --quiet \
-  -t "${ROOT}/templates" \
-  code/go >"${TEST_TMP}/go-ambiguous.log" 2>&1; then
-  fail 'the ambiguous Go span-name registry unexpectedly generated output'
-fi
-grep -Fq 'has name templates that derive the same ID' "${TEST_TMP}/go-ambiguous.log" || {
-  cat "${TEST_TMP}/go-ambiguous.log" >&2
-  fail 'the Go failure did not come from error_span_name_templates_ambiguous'
+check_missing_template_ids() {
+  local target="$1"
+  local fixture="${ROOT}/templates/code/${target}/tests/error_span_name_templates_missing"
+  local case_dir="$2"
+  local output="$3"
+  local before="${TEST_TMP}/${target}-before-failed-generation"
+  local diagnostics="${TEST_TMP}/${target}-missing-ids.json"
+  [[ -s "${fixture}/expected-error.txt" ]] || fail "missing expected diagnostic for ${target}"
+  cp -R "${case_dir}" "${before}"
+  if generate "${output}" \
+    -r "${fixture}/registry" \
+    --v2 --quiet --diagnostic-format json \
+    -t "${ROOT}/templates" \
+    "code/${target}" >"${diagnostics}" 2>&1; then
+    fail "${target} generated spans without template IDs"
+  fi
+  # Weaver writes the JSON first, then the wrapper appends its own failure message.
+  jq -ne --arg expected "$(<"${fixture}/expected-error.txt")" \
+    'input | any(.[]; .diagnostic.message | contains($expected))' "${diagnostics}" >/dev/null || {
+    cat "${diagnostics}" >&2
+    fail "${target} failed for a reason other than missing template IDs"
+  }
+  assert_same_tree "${before}" "${case_dir}"
+  pass "${target} missing template IDs leave output and unrelated files unchanged"
 }
-assert_same_tree "${TEST_TMP}/go-before-failed-generation" "${go_case}"
-pass 'Go ambiguity failure leaves output and unrelated files unchanged'
+
+check_missing_template_ids go "${go_case}" "${go_output}"
+check_missing_template_ids rust "${rust_case}" "${rust_output}"
 
 if generate "${go_output}" --help >"${TEST_TMP}/empty.log" 2>&1; then
   fail 'a successful command that wrote no files replaced the output'
 fi
 assert_same_tree "${TEST_TMP}/go-before-failed-generation" "${go_case}"
 pass 'an empty generation leaves the previous output unchanged'
-
-cp -R "${rust_case}" "${TEST_TMP}/rust-before-failed-generation"
-if generate "${rust_output}" \
-  -r "${RUST_TESTS}/error_span_name_templates_ambiguous/registry" \
-  --v2 \
-  --quiet \
-  -t "${ROOT}/templates" \
-  code/rust >"${TEST_TMP}/rust-ambiguous.log" 2>&1; then
-  fail 'the ambiguous Rust span-name registry unexpectedly generated output'
-fi
-grep -Fq 'has name templates that derive the same ID' "${TEST_TMP}/rust-ambiguous.log" || {
-  cat "${TEST_TMP}/rust-ambiguous.log" >&2
-  fail 'the Rust failure did not come from error_span_name_templates_ambiguous'
-}
-assert_same_tree "${TEST_TMP}/rust-before-failed-generation" "${rust_case}"
-pass 'Rust ambiguity failure leaves output and unrelated files unchanged'
 
 printf '%s\n' '-> Testing a first run into an existing directory ...'
 existing_case="${TEST_TMP}/existing directory"

@@ -1,0 +1,20 @@
+[
+  {
+    "diagnostic": {
+      "message": "Policy violation: id=go_codegen_unexpected_span_name_template_map, context={}, message=Span 'myapp.task.run' sets annotations.code_generation.name_templates but declares no name templates., level=Violation, signal_type=Some(\"span\"), signal_name=Some(\"myapp.task.run\"), provenance: current"
+    },
+    "error": {
+      "provenance": "current",
+      "type": "policy_violation",
+      "violation": {
+        "context": {},
+        "id": "go_codegen_unexpected_span_name_template_map",
+        "level": "violation",
+        "message": "Span 'myapp.task.run' sets annotations.code_generation.name_templates but declares no name templates.",
+        "signal_name": "myapp.task.run",
+        "signal_type": "span",
+        "type": "PolicyFinding"
+      }
+    }
+  }
+]

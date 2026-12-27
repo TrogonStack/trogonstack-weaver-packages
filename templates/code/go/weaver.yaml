@@ -554,18 +554,9 @@ templates:
   # identifier collisions. A span refinement becomes its own starter, named
   # from its id, generated only alongside the span it refines. Every attribute
   # is set when the span starts, since a sampler reads only those.
-  # A span with `name.templates` is named from them when it starts, and any
-  # other span takes a typed name, since `name.note` is prose. A template
-  # whose attribute exclude_deprecated or stable_only leaves out can never
-  # match, so it is dropped, and the templates end at the first one without
-  # placeholders, which is the fallback. A placeholder for an attribute the
-  # span does not declare fails.
-  # A span with more than one template gets one starter per template, named
-  # by an ID. Weaver gives a template no ID of its own (weaver#1916), so the
-  # ID comes from `annotations.code_generation.name_templates`, a map from an
-  # ID to the pattern. Without it, each ID is derived from the template:
-  # `by_` and the short names of its attributes joined with `_and_`, or
-  # `fallback` for a template without placeholders. IDs that collide fail.
+  # Match every name template to an explicit ID before filtering. Each
+  # surviving template gets a starter that requires all its placeholders.
+  # A span without templates takes a typed name, since `name.note` is prose.
   # A span whose name has a single segment, such as a vendor-prefix-only name,
   # has nothing left after its namespace. Rather than failing, it renders
   # unprefixed: `Start`, `Span`, `Name`, and so on, in `<name>span`.
@@ -608,36 +599,22 @@ templates:
              then {pattern, parts: [.parts[]
                     | if .type == "attribute"
                       then (.attribute as $key | $attributes | map(select(.key == $key)) | .[0]
-                            | {key, enum: ((.type | type) == "object"),
+                            | {key,
                                value_type: (if (.type | type) == "object" then (.key as $key | .type | enum_value_type($key)) else .type end)})
                       else {text: .value} end]}
              else empty end];
       def name_template_id_pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$";
-      def derived_name_template_id:
-        [.parts[] | select(.type == "attribute") | .attribute]
-        | reduce .[] as $key ([]; if any(.[]; . == $key) then . else . + [$key] end)
-        | if length == 0 then "fallback"
-          else "by_" + (map(ns | .short_name | gsub("\\."; "_") | ascii_downcase) | join("_and_")) end;
-      def derived_name_template_ids($span):
-        [(.name.templates // [])[] | {pattern, id: derived_name_template_id}] as $derived
-        | [$derived | group_by(.id)[] | select(length > 1)
-           | "`\(.[0].id)`: " + (map("`\(.pattern)`") | join(" and "))] as $same
-        | [$derived[] | select(.id | test(name_template_id_pattern) | not)
-           | "`\(.id)` from `\(.pattern)`"] as $invalid
-        | if ($same | length) > 0
-          then error("span \($span) has name templates that derive the same ID \($same | join("; ")), so add annotations.code_generation.name_templates to give each template an ID")
-          elif ($invalid | length) > 0
-          then error("span \($span) has name templates whose derived ID is not lower snake case: \($invalid | join(", ")), so add annotations.code_generation.name_templates to give each template an ID")
-          else ($derived | map({key: .pattern, value: .id}) | from_entries) end;
       def name_template_ids:
         .id as $span
         | [(.name.templates // [])[] | .pattern] as $patterns
         | .annotations.code_generation.name_templates as $ids
-        | if ($patterns | length) <= 1
+        | if ($patterns | length) == 0
           then (if $ids == null then null
-                else error("span \($span) has annotations.code_generation.name_templates, which is only for a span with more than one name template") end)
+                else error("span \($span) sets annotations.code_generation.name_templates without any name templates") end)
           elif $ids == null
-          then derived_name_template_ids($span)
+          then error("span \($span) requires annotations.code_generation.name_templates mapping each template ID to its exact pattern")
+          elif ($patterns | group_by(.) | any(length > 1))
+          then error("span \($span) has duplicate name template patterns")
           elif ($ids | type) != "object"
           then error("span \($span) has annotations.code_generation.name_templates that is not a map from an ID to a template pattern")
           else ($ids | to_entries) as $entries
@@ -655,12 +632,6 @@ templates:
               then error("span \($span) has name templates without an ID: \($unnamed | map("`\(.)`") | join(", "))")
               else ($entries | map({key: .value, value: .key}) | from_entries) end
           end;
-      def name_doc:
-        if (.name_templates | length) == 0 then "The span is named `\(.name_fallback)`."
-        else "The span is named from the first of these templates whose attributes are all set"
-             + (if [.name_templates[].parts[] | select(.enum)] | length > 0 then ", not empty, and not `_OTHER`" else " and not empty" end)
-             + ": " + (.name_templates | map("`" + (.pattern | gsub("(?<control>[\\x00-\\x1f\\x7f-\\x9f])"; .control | tojson | .[1:-1])) + "`") | join(", "))
-             + ". Otherwise it is named `\(.name_fallback)`." end;
       {v2: true, exclude_deprecated: $exclude_deprecated, stable_only: $stable_only} as $opts
       | (semconv_grouped_attributes($opts) | map(.attributes) | add // [] | map(.key)) as $rendered
       | (spans({v2: true})
@@ -707,27 +678,21 @@ templates:
       | map(.name_derived = ((.name.templates // []) | length > 0))
       | map(name_template_ids as $ids
             | name_templates($declared[.id] // []) as $templates
-            | ([$templates | to_entries[] | select(.value.parts | all(has("text"))) | .key] | first) as $literal
-            | {name_templates: (if $literal == null then $templates else $templates[:$literal] end),
-               name_fallback: (if $literal == null then .type else ($templates[$literal].parts | map(.text) | join("")) end)} as $chain
             | .attributes as $attributes
             | if $ids != null and ($templates | length) == 0
               then error("span \(.id) keeps none of its name templates after exclude_deprecated or stable_only, so no starter could name it")
               else . end
             | .starters = (if $ids == null
-                then [$chain + {id: null, required: .required, optional: .optional}]
-                else [$templates[] | . as $template
+                then [{id: null, name_parts: [], name_doc: null, required: .required, optional: .optional}]
+                else [$templates[]
                       | [.parts[] | .key // empty] as $keys
-                      | (if (.parts | all(has("text")))
-                         then {name_templates: [], name_fallback: (.parts | map(.text) | join(""))}
-                         else {name_templates: ([$template] + ($chain.name_templates | map(select(.pattern != $template.pattern)))),
-                               name_fallback: $chain.name_fallback} end)
-                      + {id: $ids[.pattern],
+                      | {id: $ids[.pattern],
+                         name_doc: ("The span name uses `" + (.pattern | gsub("(?<control>[\\x00-\\x1f\\x7f-\\x9f])"; .control | tojson | .[1:-1])) + "`."),
+                         name_parts: (if ($keys | length) > 0 then .parts else [] end),
+                         literal_name: (if ($keys | length) == 0 then (.parts | map(.text) | join("")) else null end),
                          required: ($attributes | map(select(.requirement_level == "required" or (.key as $key | $keys | any(. == $key))))),
                          optional: ($attributes | map(select(.requirement_level != "required" and (.key as $key | $keys | any(. == $key) | not))))}]
-                end)
-            | .name_derived as $derived
-            | .starters |= map(. + {name_doc: (if $derived then name_doc else null end)}))
+                end))
       | map(if .starters[0].id == null then .
             else .starters as $starters
               | .optional |= map(.key as $key | . + {accepted_by: [$starters[] | select(.optional | any(.key == $key)) | .id]})
@@ -741,7 +706,7 @@ templates:
              | map(select(length > 1) | map(.key) | join(" and "))) as $optional_collisions
           | ([.starters[]
               | (["ctx", "tracer", "name", "opts", "opt", "kvs", "span", "scope"]
-                 + (if (.name_templates | length) > 0 then ["spanname", "spannamepart"] else [] end)) as $reserved
+                 + (if (.name_parts | length) > 0 then ["spanname", "spannamepart"] else [] end)) as $reserved
               | .required[] | select(.attr_param | norm | . as $p | $reserved | any(. == $p)) | .key] | unique) as $shadowing
           | if ($required_collisions | length) > 0
             then error("span \(.id) has required attributes that render to the same Go parameter: \($required_collisions | join("; "))")
@@ -772,8 +737,8 @@ templates:
         )
       | map({namespace: .[0].namespace, prefix: .[0].prefix, spans: sort_by(.id),
              uses_attributes: ([.[] | .attributes[]] | length > 0),
-             uses_name_templates: any(.[].starters[]; (.name_templates | length) > 0),
-             name_value_types: ([.[].starters[].name_templates[].parts[] | .value_type // empty] | unique),
+             uses_name_templates: any(.[].starters[]; (.name_parts | length) > 0),
+             name_value_types: ([.[].starters[].name_parts[] | .value_type // empty] | unique),
              imports: (
                .[0].namespace as $pkg
                | (([.[] | .attributes[] | select(.imported | not)

@@ -23,73 +23,44 @@ import (
 type spanNamePart struct {
 	text string
 	key  attribute.Key
-	enum bool
 }
 
-func spanName(kvs []attribute.KeyValue, fallback string, templates ...[]spanNamePart) string {
-	for _, template := range templates {
-		if length, ok := spanNameLength(kvs, template); ok {
-			return spanNameBuild(kvs, template, length)
+func spanNameValue(kvs []attribute.KeyValue, key attribute.Key) attribute.Value {
+	for _, kv := range kvs {
+		if kv.Key == key {
+			return kv.Value
 		}
 	}
-	return fallback
-}
-
-func spanNameValue(kvs []attribute.KeyValue, key attribute.Key) (attribute.Value, bool) {
-	for index := len(kvs) - 1; index >= 0; index-- {
-		if kvs[index].Key == key {
-			return kvs[index].Value, true
-		}
-	}
-	return attribute.Value{}, false
+	return attribute.Value{}
 }
 
 // The length is an upper bound, so the builder never grows and the name is its only allocation.
-func spanNameLength(kvs []attribute.KeyValue, template []spanNamePart) (int, bool) {
+func spanNameLength(kvs []attribute.KeyValue, template []spanNamePart) int {
 	length := 0
 	for _, part := range template {
 		if part.key == "" {
 			length += len(part.text)
 			continue
 		}
-		value, found := spanNameValue(kvs, part.key)
-		if !found {
-			return 0, false
-		}
+		value := spanNameValue(kvs, part.key)
 		switch value.Type() {
 		case attribute.STRING:
-			text := value.AsString()
-			if text == "" || (part.enum && text == "_OTHER") {
-				return 0, false
-			}
-			length += len(text)
+			length += len(value.AsString())
 		case attribute.INT64:
 			length += len("-9223372036854775808")
 		case attribute.FLOAT64:
 			length += len("-1.7976931348623157e+308")
 		case attribute.BOOLSLICE:
 			elements := value.AsBoolSlice()
-			if len(elements) == 0 {
-				return 0, false
-			}
 			length += len("[]") + len("false ")*len(elements)
 		case attribute.INT64SLICE:
 			elements := value.AsInt64Slice()
-			if len(elements) == 0 {
-				return 0, false
-			}
 			length += len("[]") + len("-9223372036854775808,")*len(elements)
 		case attribute.FLOAT64SLICE:
 			elements := value.AsFloat64Slice()
-			if len(elements) == 0 {
-				return 0, false
-			}
 			length += len("invalid: []") + len("-0.0000012345678901234567,")*len(elements)
 		case attribute.STRINGSLICE:
 			elements := value.AsStringSlice()
-			if len(elements) == 0 {
-				return 0, false
-			}
 			length += len("[]")
 			for _, element := range elements {
 				// encoding/json escapes one byte to at most six, as in \u001f.
@@ -97,20 +68,20 @@ func spanNameLength(kvs []attribute.KeyValue, template []spanNamePart) (int, boo
 			}
 		}
 	}
-	return length, true
+	return length
 }
 
 // Values are written as attribute.Value.Emit writes them, so names keep the text they had.
-func spanNameBuild(kvs []attribute.KeyValue, template []spanNamePart, length int) string {
+func spanName(kvs []attribute.KeyValue, template []spanNamePart) string {
 	var name strings.Builder
-	name.Grow(length)
+	name.Grow(spanNameLength(kvs, template))
 	var number [32]byte
 	for _, part := range template {
 		if part.key == "" {
 			name.WriteString(part.text)
 			continue
 		}
-		value, _ := spanNameValue(kvs, part.key)
+		value := spanNameValue(kvs, part.key)
 		switch value.Type() {
 		case attribute.STRING:
 			name.WriteString(value.AsString())
@@ -279,16 +250,14 @@ func (s NameArrays) SetStatus(code codes.Code, description string) {
 	s.raw().SetStatus(code, description)
 }
 
-// StartNameArrays starts the `myapp.name.arrays` span from tracer with span
-// kind internal.
+// StartNameArraysByArrays starts the `myapp.name.arrays` span from tracer
+// with span kind internal.
 //
 // A span named from array values.
 //
-// The span is named from the first of these templates whose attributes are
-// all set and not empty:
+// The span name uses
 // `{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}`.
-// Otherwise it is named `myapp.name.arrays`.
-func StartNameArrays(ctx context.Context, tracer semconvtracer.Tracer, myappArrayFlags myappattr.ArrayFlags, myappArrayIndices myappattr.ArrayIndices, myappArraySamples myappattr.ArraySamples, myappArrayTags myappattr.ArrayTags) (context.Context, NameArrays) {
+func StartNameArraysByArrays(ctx context.Context, tracer semconvtracer.Tracer, myappArrayFlags myappattr.ArrayFlags, myappArrayIndices myappattr.ArrayIndices, myappArraySamples myappattr.ArraySamples, myappArrayTags myappattr.ArrayTags) (context.Context, NameArrays) {
 	kvs := make([]attribute.KeyValue, 0, 4)
 	if kv := myappArrayFlags.KeyValue(); kv.Valid() {
 		kvs = append(kvs, kv)
@@ -302,9 +271,7 @@ func StartNameArrays(ctx context.Context, tracer semconvtracer.Tracer, myappArra
 	if kv := myappArrayTags.KeyValue(); kv.Valid() {
 		kvs = append(kvs, kv)
 	}
-	name := spanName(kvs, "myapp.name.arrays",
-		[]spanNamePart{{key: "myapp.array.tags"}, {text: ":"}, {key: "myapp.array.indices"}, {text: ":"}, {key: "myapp.array.samples"}, {text: ":"}, {key: "myapp.array.flags"}},
-	)
+	name := spanName(kvs, []spanNamePart{{key: "myapp.array.tags"}, {text: ":"}, {key: "myapp.array.indices"}, {text: ":"}, {key: "myapp.array.samples"}, {text: ":"}, {key: "myapp.array.flags"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -312,6 +279,27 @@ func StartNameArrays(ctx context.Context, tracer semconvtracer.Tracer, myappArra
 		trace.WithAttributes(kvs...),
 	)
 	return ctx, NameArrays{span: span}
+}
+
+// NameAttemptAttr is an attribute a NameAttempt also accepts after it
+// started, through SetAttributes.
+type NameAttemptAttr interface {
+	nameAttemptStartAttr() attribute.KeyValue
+	nameAttemptAttr()
+}
+
+type nameAttemptSpanTaskAttempt struct{ v myappattr.TaskAttempt }
+
+func (o nameAttemptSpanTaskAttempt) nameAttemptStartAttr() attribute.KeyValue {
+	return o.v.KeyValue()
+}
+
+func (nameAttemptSpanTaskAttempt) nameAttemptAttr() {}
+
+// WithNameAttemptTaskAttempt sets `myapp.task.attempt` on a NameAttempt
+// after it started, through SetAttributes.
+func WithNameAttemptTaskAttempt(v myappattr.TaskAttempt) NameAttemptAttr {
+	return nameAttemptSpanTaskAttempt{v: v}
 }
 
 // NameAttempt is a started span of `myapp.name.attempt`. The zero
@@ -340,9 +328,24 @@ func (s NameAttempt) IsRecording() bool {
 	return s.raw().IsRecording()
 }
 
-// AddLink links the span to sc.
-func (s NameAttempt) AddLink(sc trace.SpanContext) {
-	s.raw().AddLink(trace.Link{SpanContext: sc})
+func (NameAttempt) lateAttrs(attrs []NameAttemptAttr) []attribute.KeyValue {
+	kvs := make([]attribute.KeyValue, 0, len(attrs))
+	for _, attr := range attrs {
+		if kv := attr.nameAttemptStartAttr(); kv.Valid() {
+			kvs = append(kvs, kv)
+		}
+	}
+	return kvs
+}
+
+// SetAttributes sets attributes on the span after it started.
+func (s NameAttempt) SetAttributes(attrs ...NameAttemptAttr) {
+	s.raw().SetAttributes(s.lateAttrs(attrs)...)
+}
+
+// AddLink links the span to sc, with attrs.
+func (s NameAttempt) AddLink(sc trace.SpanContext, attrs ...NameAttemptAttr) {
+	s.raw().AddLink(trace.Link{SpanContext: sc, Attributes: s.lateAttrs(attrs)})
 }
 
 // SetStatus sets the status of the span.
@@ -350,22 +353,18 @@ func (s NameAttempt) SetStatus(code codes.Code, description string) {
 	s.raw().SetStatus(code, description)
 }
 
-// StartNameAttempt starts the `myapp.name.attempt` span from tracer with
-// span kind internal.
+// StartNameAttemptByAttempt starts the `myapp.name.attempt` span from tracer
+// with span kind internal.
 //
 // A span named from an integer value.
 //
-// The span is named from the first of these templates whose attributes are
-// all set and not empty: `attempt {myapp.task.attempt}`. Otherwise it is
-// named `myapp.name.attempt`.
-func StartNameAttempt(ctx context.Context, tracer semconvtracer.Tracer, myappTaskAttempt myappattr.TaskAttempt) (context.Context, NameAttempt) {
+// The span name uses `attempt {myapp.task.attempt}`.
+func StartNameAttemptByAttempt(ctx context.Context, tracer semconvtracer.Tracer, myappTaskAttempt myappattr.TaskAttempt) (context.Context, NameAttempt) {
 	kvs := make([]attribute.KeyValue, 0, 1)
 	if kv := myappTaskAttempt.KeyValue(); kv.Valid() {
 		kvs = append(kvs, kv)
 	}
-	name := spanName(kvs, "myapp.name.attempt",
-		[]spanNamePart{{text: "attempt "}, {key: "myapp.task.attempt"}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "attempt "}, {key: "myapp.task.attempt"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -411,22 +410,18 @@ func (s NameFloat) SetStatus(code codes.Code, description string) {
 	s.raw().SetStatus(code, description)
 }
 
-// StartNameFloat starts the `myapp.name.float` span from tracer with span
-// kind internal.
+// StartNameFloatByValue starts the `myapp.name.float` span from tracer with
+// span kind internal.
 //
 // A span named from a floating point value.
 //
-// The span is named from the first of these templates whose attributes are
-// all set and not empty: `{myapp.number.value}`. Otherwise it is named
-// `myapp.name.float`.
-func StartNameFloat(ctx context.Context, tracer semconvtracer.Tracer, myappNumberValue myappattr.NumberValue) (context.Context, NameFloat) {
+// The span name uses `{myapp.number.value}`.
+func StartNameFloatByValue(ctx context.Context, tracer semconvtracer.Tracer, myappNumberValue myappattr.NumberValue) (context.Context, NameFloat) {
 	kvs := make([]attribute.KeyValue, 0, 1)
 	if kv := myappNumberValue.KeyValue(); kv.Valid() {
 		kvs = append(kvs, kv)
 	}
-	name := spanName(kvs, "myapp.name.float",
-		[]spanNamePart{{key: "myapp.number.value"}},
-	)
+	name := spanName(kvs, []spanNamePart{{key: "myapp.number.value"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -472,22 +467,18 @@ func (s NameIndices) SetStatus(code codes.Code, description string) {
 	s.raw().SetStatus(code, description)
 }
 
-// StartNameIndices starts the `myapp.name.indices` span from tracer with
-// span kind internal.
+// StartNameIndicesByIndices starts the `myapp.name.indices` span from tracer
+// with span kind internal.
 //
 // A span named from one array value.
 //
-// The span is named from the first of these templates whose attributes are
-// all set and not empty: `indices {myapp.array.indices}`. Otherwise it is
-// named `myapp.name.indices`.
-func StartNameIndices(ctx context.Context, tracer semconvtracer.Tracer, myappArrayIndices myappattr.ArrayIndices) (context.Context, NameIndices) {
+// The span name uses `indices {myapp.array.indices}`.
+func StartNameIndicesByIndices(ctx context.Context, tracer semconvtracer.Tracer, myappArrayIndices myappattr.ArrayIndices) (context.Context, NameIndices) {
 	kvs := make([]attribute.KeyValue, 0, 1)
 	if kv := myappArrayIndices.KeyValue(); kv.Valid() {
 		kvs = append(kvs, kv)
 	}
-	name := spanName(kvs, "myapp.name.indices",
-		[]spanNamePart{{text: "indices "}, {key: "myapp.array.indices"}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "indices "}, {key: "myapp.array.indices"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -731,10 +722,7 @@ func (s TaskClaim) SetStatus(code codes.Code, description string) {
 //
 // A worker claiming a task.
 //
-// The span is named from the first of these templates whose attributes are
-// all set and not empty: `claim {myapp.task.id}`,
-// `claim {worker.host.name}:{worker.host.port}`. Otherwise it is named
-// `claim`.
+// The span name uses `claim {myapp.task.id}`.
 func StartTaskClaimByTaskID(ctx context.Context, tracer semconvtracer.Tracer, myappTaskID myappattr.TaskID, opts ...TaskClaimByTaskIDStartAttr) (context.Context, TaskClaim) {
 	kvs := make([]attribute.KeyValue, 0, 1+len(opts))
 	if kv := myappTaskID.KeyValue(); kv.Valid() {
@@ -745,10 +733,7 @@ func StartTaskClaimByTaskID(ctx context.Context, tracer semconvtracer.Tracer, my
 			kvs = append(kvs, kv)
 		}
 	}
-	name := spanName(kvs, "claim",
-		[]spanNamePart{{text: "claim "}, {key: "myapp.task.id"}},
-		[]spanNamePart{{text: "claim "}, {key: "worker.host.name"}, {text: ":"}, {key: "worker.host.port"}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "claim "}, {key: "myapp.task.id"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -763,9 +748,7 @@ func StartTaskClaimByTaskID(ctx context.Context, tracer semconvtracer.Tracer, my
 //
 // A worker claiming a task.
 //
-// The span is named from the first of these templates whose attributes are
-// all set and not empty: `claim {worker.host.name}:{worker.host.port}`,
-// `claim {myapp.task.id}`. Otherwise it is named `claim`.
+// The span name uses `claim {worker.host.name}:{worker.host.port}`.
 func StartTaskClaimByHostNameAndHostPort(ctx context.Context, tracer semconvtracer.Tracer, workerHostName workerattr.HostName, workerHostPort workerattr.HostPort, opts ...TaskClaimByHostNameAndHostPortStartAttr) (context.Context, TaskClaim) {
 	kvs := make([]attribute.KeyValue, 0, 2+len(opts))
 	if kv := workerHostName.KeyValue(); kv.Valid() {
@@ -779,10 +762,7 @@ func StartTaskClaimByHostNameAndHostPort(ctx context.Context, tracer semconvtrac
 			kvs = append(kvs, kv)
 		}
 	}
-	name := spanName(kvs, "claim",
-		[]spanNamePart{{text: "claim "}, {key: "worker.host.name"}, {text: ":"}, {key: "worker.host.port"}},
-		[]spanNamePart{{text: "claim "}, {key: "myapp.task.id"}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "claim "}, {key: "worker.host.name"}, {text: ":"}, {key: "worker.host.port"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -797,7 +777,7 @@ func StartTaskClaimByHostNameAndHostPort(ctx context.Context, tracer semconvtrac
 //
 // A worker claiming a task.
 //
-// The span is named `claim`.
+// The span name uses `claim`.
 func StartTaskClaimFallback(ctx context.Context, tracer semconvtracer.Tracer, opts ...TaskClaimFallbackStartAttr) (context.Context, TaskClaim) {
 	kvs := make([]attribute.KeyValue, 0, 0+len(opts))
 	for _, opt := range opts {
@@ -963,9 +943,7 @@ func (s TaskDispatch) SetStatus(code codes.Code, description string) {
 //
 // Ends when the worker accepts the task.
 //
-// The span is named from the first of these templates whose attributes are
-// all set and not empty: `dispatch {worker.host.name}:{worker.host.port}`.
-// Otherwise it is named `dispatch`.
+// The span name uses `dispatch {worker.host.name}:{worker.host.port}`.
 func StartTaskDispatchByWorker(ctx context.Context, tracer semconvtracer.Tracer, workerHostName workerattr.HostName, workerHostPort workerattr.HostPort, opts ...TaskDispatchByWorkerStartAttr) (context.Context, TaskDispatch) {
 	kvs := make([]attribute.KeyValue, 0, 2+len(opts))
 	if kv := workerHostName.KeyValue(); kv.Valid() {
@@ -979,9 +957,7 @@ func StartTaskDispatchByWorker(ctx context.Context, tracer semconvtracer.Tracer,
 			kvs = append(kvs, kv)
 		}
 	}
-	name := spanName(kvs, "dispatch",
-		[]spanNamePart{{text: "dispatch "}, {key: "worker.host.name"}, {text: ":"}, {key: "worker.host.port"}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "dispatch "}, {key: "worker.host.name"}, {text: ":"}, {key: "worker.host.port"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -998,7 +974,7 @@ func StartTaskDispatchByWorker(ctx context.Context, tracer semconvtracer.Tracer,
 //
 // Ends when the worker accepts the task.
 //
-// The span is named `dispatch`.
+// The span name uses `dispatch`.
 func StartTaskDispatchFallback(ctx context.Context, tracer semconvtracer.Tracer, workerHostName workerattr.HostName, workerHostPort workerattr.HostPort, opts ...TaskDispatchFallbackStartAttr) (context.Context, TaskDispatch) {
 	kvs := make([]attribute.KeyValue, 0, 2+len(opts))
 	if kv := workerHostName.KeyValue(); kv.Valid() {
@@ -1140,9 +1116,7 @@ func (s TaskRun) SetStatus(code codes.Code, description string) {
 //
 // One run of a task.
 //
-// The span is named from the first of these templates whose attributes are
-// all set, not empty, and not `_OTHER`: `run {myapp.task.id}`,
-// `run {myapp.task.state}`. Otherwise it is named `myapp.task.run`.
+// The span name uses `run {myapp.task.id}`.
 func StartTaskRunByTaskID(ctx context.Context, tracer semconvtracer.Tracer, myappTaskID myappattr.TaskID, myappTaskState myappattr.TaskState, opts ...TaskRunByTaskIDStartAttr) (context.Context, TaskRun) {
 	kvs := make([]attribute.KeyValue, 0, 2+len(opts))
 	if kv := myappTaskID.KeyValue(); kv.Valid() {
@@ -1156,10 +1130,7 @@ func StartTaskRunByTaskID(ctx context.Context, tracer semconvtracer.Tracer, myap
 			kvs = append(kvs, kv)
 		}
 	}
-	name := spanName(kvs, "myapp.task.run",
-		[]spanNamePart{{text: "run "}, {key: "myapp.task.id"}},
-		[]spanNamePart{{text: "run "}, {key: "myapp.task.state", enum: true}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "run "}, {key: "myapp.task.id"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,
@@ -1174,9 +1145,7 @@ func StartTaskRunByTaskID(ctx context.Context, tracer semconvtracer.Tracer, myap
 //
 // One run of a task.
 //
-// The span is named from the first of these templates whose attributes are
-// all set, not empty, and not `_OTHER`: `run {myapp.task.state}`,
-// `run {myapp.task.id}`. Otherwise it is named `myapp.task.run`.
+// The span name uses `run {myapp.task.state}`.
 func StartTaskRunByState(ctx context.Context, tracer semconvtracer.Tracer, myappTaskState myappattr.TaskState, opts ...TaskRunByStateStartAttr) (context.Context, TaskRun) {
 	kvs := make([]attribute.KeyValue, 0, 1+len(opts))
 	if kv := myappTaskState.KeyValue(); kv.Valid() {
@@ -1187,10 +1156,7 @@ func StartTaskRunByState(ctx context.Context, tracer semconvtracer.Tracer, myapp
 			kvs = append(kvs, kv)
 		}
 	}
-	name := spanName(kvs, "myapp.task.run",
-		[]spanNamePart{{text: "run "}, {key: "myapp.task.state", enum: true}},
-		[]spanNamePart{{text: "run "}, {key: "myapp.task.id"}},
-	)
+	name := spanName(kvs, []spanNamePart{{text: "run "}, {key: "myapp.task.state"}})
 	ctx, span := scope.TraceTracer(tracer).Start(
 		ctx,
 		name,

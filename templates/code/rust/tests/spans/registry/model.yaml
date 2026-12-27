@@ -75,7 +75,7 @@ spans:
     brief: The scheduler handing a task to a worker.
     note: Ends when the worker accepts the task.
     name:
-      note: Named after the worker it goes to, when the worker has a host name.
+      note: Choose the worker name or the literal dispatch name.
       templates:
         - "dispatch {worker.host.name}:{worker.host.port}"
         - dispatch
@@ -103,7 +103,7 @@ spans:
     stability: stable
     brief: One run of a task.
     name:
-      note: Named after the task when its id is known, else after its state.
+      note: Choose the task ID or state.
       templates:
         - "run {myapp.task.id}"
         - "run {myapp.task.state}"
@@ -125,11 +125,17 @@ spans:
     stability: stable
     brief: A retry of a task.
     name:
-      note: Named after the worker that retries the task, else after the task state.
+      note: Choose the worker, task state, or literal retry name.
       templates:
         - "retry {worker.host.name}:{worker.host.port}"
         - "retry {myapp.task.state}"
         - retry
+    annotations:
+      code_generation:
+        name_templates:
+          by_host_name_and_host_port: "retry {worker.host.name}:{worker.host.port}"
+          by_task_state: "retry {myapp.task.state}"
+          fallback: retry
     attributes:
       - ref: myapp.task.state
         requirement_level: required
@@ -158,6 +164,10 @@ spans:
       note: "`'{worker.host.port}`"
       templates:
         - "'{worker.host.port}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_port: "'{worker.host.port}"
     attributes:
       - ref: worker.host.port
         requirement_level: required
@@ -170,6 +180,10 @@ spans:
       note: "`\\{worker.host.port}`"
       templates:
         - "\\{worker.host.port}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_port: "\\{worker.host.port}"
     attributes:
       - ref: worker.host.port
         requirement_level: required
@@ -182,6 +196,10 @@ spans:
       note: "`é{worker.host.port}`"
       templates:
         - "é{worker.host.port}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_port: "é{worker.host.port}"
     attributes:
       - ref: worker.host.port
         requirement_level: required
@@ -194,6 +212,10 @@ spans:
       note: "`\b{worker.host.port}`"
       templates:
         - "\b{worker.host.port}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_port: "\b{worker.host.port}"
     attributes:
       - ref: worker.host.port
         requirement_level: required
@@ -206,6 +228,10 @@ spans:
       note: "`{myapp.number.value}`"
       templates:
         - "{myapp.number.value}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_value: "{myapp.number.value}"
     attributes:
       - ref: myapp.number.value
         requirement_level: required
@@ -218,6 +244,10 @@ spans:
       note: "`{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}`"
       templates:
         - "{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_values: "{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}"
     attributes:
       - ref: myapp.array.tags
         requirement_level: required

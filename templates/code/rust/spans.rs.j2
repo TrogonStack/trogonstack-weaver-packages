@@ -39,94 +39,50 @@ pub mod active {
 }
 
 {% import "signal_helpers.j2" as h %}
-{% macro name_select(templates, fallback) -%}
-{% if templates %}
-span_name::select(&attributes, {{ h.literal(fallback) }}, &[
-{% for template in templates %}
-        &[{% for part in template.parts %}{% if part.key %}span_name::Part::{{ "Enum" if part.enum else "Attribute" }}({{ h.literal(part.key) }}){% else %}span_name::Part::Text({{ h.literal(part.text) }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}],
-{% endfor %}
-    ])
-{%- else -%}
-::std::borrow::Cow::Borrowed({{ h.literal(fallback) }})
-{%- endif %}
-{%- endmacro %}
-{# A double needs room for full decimal notation, including subnormals. #}
-{% if ctx.name_part_kinds.attribute or ctx.name_part_kinds.enum %}
+{% if ctx.name_part_kinds.attribute %}
 mod span_name {
     use ::std::fmt::Write as _;
 
-    #[repr({{ "transparent" if [ctx.name_part_kinds.text, ctx.name_part_kinds.attribute, ctx.name_part_kinds.enum] | select | list | length == 1 else "Rust" }})]
-    pub(super) enum Part {
+    #[repr({{ "Rust" if ctx.name_part_kinds.text else "transparent" }})]
+    pub(super) enum Part<'a> {
 {% if ctx.name_part_kinds.text %}
         Text(&'static str),
 {% endif %}
-{% if ctx.name_part_kinds.attribute %}
-        Attribute(&'static str),
-{% endif %}
-{% if ctx.name_part_kinds.enum %}
-        Enum(&'static str),
-{% endif %}
+        Attribute(&'a ::opentelemetry::Value),
     }
 
-    pub(super) fn select(attributes: &[::opentelemetry::KeyValue], fallback: &'static str, templates: &[&[Part]]) -> ::std::borrow::Cow<'static, str> {
-        for template in templates {
-            let Some(capacity) = capacity(attributes, template) else { continue };
-            let mut name = String::with_capacity(capacity);
-            for part in *template {
-                match part {
+    pub(super) fn render(parts: &[Part<'_>]) -> ::std::borrow::Cow<'static, str> {
+        let capacity = parts.iter().map(|part| match part {
 {% if ctx.name_part_kinds.text %}
-                    Part::Text(text) => name.push_str(text),
+            Part::Text(text) => text.len(),
 {% endif %}
-                    {{ ["Part::Attribute(key)" if ctx.name_part_kinds.attribute, "Part::Enum(key)" if ctx.name_part_kinds.enum] | select | join(" | ") }} => {
-                        if let Some(value) = value(attributes, key) {
-                            write!(&mut name, "{value}").expect("writing a span name to String cannot fail");
-                        }
-                    }
-                }
+            Part::Attribute(value) => length(value),
+        }).sum();
+        let mut name = String::with_capacity(capacity);
+        for part in parts {
+            match part {
+{% if ctx.name_part_kinds.text %}
+                Part::Text(text) => name.push_str(text),
+{% endif %}
+                Part::Attribute(value) => write!(&mut name, "{value}").expect("writing a span name to String cannot fail"),
             }
-            return ::std::borrow::Cow::Owned(name);
         }
-        ::std::borrow::Cow::Borrowed(fallback)
+        ::std::borrow::Cow::Owned(name)
     }
 
-    fn value<'a>(attributes: &'a [::opentelemetry::KeyValue], key: &str) -> Option<&'a ::opentelemetry::Value> {
-        attributes.iter().rev().find(|attribute| attribute.key.as_str() == key).map(|attribute| &attribute.value)
-    }
-
-    fn capacity(attributes: &[::opentelemetry::KeyValue], template: &[Part]) -> Option<usize> {
-        template.iter().try_fold(0, |capacity, part| {
-            let length = match part {
-{% if ctx.name_part_kinds.text %}
-                Part::Text(text) => text.len(),
-{% endif %}
-{% if ctx.name_part_kinds.attribute %}
-                Part::Attribute(key) => length(value(attributes, key)?)?,
-{% endif %}
-{% if ctx.name_part_kinds.enum %}
-                Part::Enum(key) => match value(attributes, key)? {
-                    ::opentelemetry::Value::String(text) if text.as_str() == "_OTHER" => return None,
-                    value => length(value)?,
-                },
-{% endif %}
-            };
-            Some(capacity + length)
-        })
-    }
-
-    fn length(value: &::opentelemetry::Value) -> Option<usize> {
+    // Reserve space for full decimal notation, including subnormal doubles.
+    fn length(value: &::opentelemetry::Value) -> usize {
         use ::opentelemetry::{Array, Value};
         match value {
-            Value::String(text) if text.as_str().is_empty() => None,
-            Value::String(text) => Some(text.as_str().len()),
-            Value::I64(_) => Some(20),
-            Value::F64(_) => Some(328),
-            Value::Bool(_) => Some(5),
-            Value::Array(Array::String(values)) if values.is_empty() => None,
-            Value::Array(Array::String(values)) => Some(values.iter().map(|value| value.as_str().len() + 3).sum::<usize>() + 2),
-            Value::Array(Array::I64(values)) => (!values.is_empty()).then(|| values.len() * 21 + 2),
-            Value::Array(Array::F64(values)) => (!values.is_empty()).then(|| values.len() * 328 + 2),
-            Value::Array(Array::Bool(values)) => (!values.is_empty()).then(|| values.len() * 6 + 2),
-            _ => Some(0),
+            Value::String(text) => text.as_str().len(),
+            Value::I64(_) => 20,
+            Value::F64(_) => 328,
+            Value::Bool(_) => 5,
+            Value::Array(Array::String(values)) => values.iter().map(|value| value.as_str().len() + 3).sum::<usize>() + 2,
+            Value::Array(Array::I64(values)) => values.len() * 21 + 2,
+            Value::Array(Array::F64(values)) => values.len() * 328 + 2,
+            Value::Array(Array::Bool(values)) => values.len() * 6 + 2,
+            _ => 0,
         }
     }
 }
@@ -197,7 +153,7 @@ impl From<{{ name }}Attr> for ::opentelemetry::KeyValue {
 {% endif %}
 {% endfor %}
 }
-{% elif not def.name_derived %}
+{% else %}
 #[repr(transparent)]
 #[derive(Clone, Debug, Default)]
 {{ visibility }} struct {{ name }}Name(::std::borrow::Cow<'static, str>);
@@ -239,7 +195,7 @@ impl<S: ::opentelemetry::trace::Span> {{ span }}<S> {
     pub fn end(&mut self) { ::opentelemetry::trace::Span::end(&mut self.span); }
     pub fn end_with_timestamp(&mut self, timestamp: ::std::time::SystemTime) { ::opentelemetry::trace::Span::end_with_timestamp(&mut self.span, timestamp); }
     pub fn set_status(&mut self, status: ::opentelemetry::trace::Status) { ::opentelemetry::trace::Span::set_status(&mut self.span, status); }
-{% if not def.name_derived %}
+{% if not def.name_variants %}
     pub fn update_name(&mut self, name: {{ name }}Name) {
         let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed({{ span }}::NAME) } else { name.0 };
         ::opentelemetry::trace::Span::update_name(&mut self.span, name);
@@ -265,10 +221,7 @@ impl {{ span }}<()> {
     pub const NAME: &'static str = {{ h.literal(def.type) }};
 }
 {{ h.deprecated(def) }}
-{% if def.name_doc %}
-{{ def.name_doc | comment }}
-{% endif %}
-{{ visibility }} fn {{ h.signal_fn('start', def.qualified) }}<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>{% if not def.name_derived or def.name_variants %}, name: {{ name }}Name{% endif %}{% for req in def.required %}, {{ h.ident(req.attr_param) }}: {{ h.attr_type(req) }}{% endfor %}{% if def.optional %}, options: impl IntoIterator<Item = {{ name }}StartAttr>{% endif %}) -> {{ span }}<T::Span> {
+{{ visibility }} fn {{ h.signal_fn('start', def.qualified) }}<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: {{ name }}Name{% for req in def.required %}, {{ h.ident(req.attr_param) }}: {{ h.attr_type(req) }}{% endfor %}{% if def.optional %}, options: impl IntoIterator<Item = {{ name }}StartAttr>{% endif %}) -> {{ span }}<T::Span> {
 {% if def.name_variants %}
 {% set fixed = (def.required | length) + def.name_field_capacity %}
 {% if def.optional %}
@@ -295,19 +248,16 @@ impl {{ span }}<()> {
             attributes.extend(options.map(::opentelemetry::KeyValue::from));
 {% endif %}
 {% endif %}
-            {{ name_select(variant.name_templates, variant.name_fallback) | indent(8) }}
+{% if variant.parts %}
+            span_name::render(&[{% for part in variant.parts %}{% if part.index is defined %}span_name::Part::Attribute(&attributes[{{ part.index }}].value){% else %}span_name::Part::Text({{ h.literal(part.text) }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}])
+{% else %}
+            ::std::borrow::Cow::Borrowed({{ h.literal(variant.literal) }})
+{% endif %}
         }
 {% endfor %}
     };
-{% elif def.name_templates %}
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [{% for req in def.required %}{{ h.attr_kv(req, h.ident(req.attr_param)) }}{% if not loop.last %}, {% endif %}{% endfor %}].into_iter(){% if def.optional %}.chain(options.into_iter().map(::opentelemetry::KeyValue::from)){% endif %}.collect();
-    let name = {{ name_select(def.name_templates, def.name_fallback) }};
-{% else %}
-{% if def.name_derived %}
-    let name = {{ h.literal(def.name_fallback) }};
 {% else %}
     let name = if name.0.is_empty() { ::std::borrow::Cow::Borrowed({{ span }}::NAME) } else { name.0 };
-{% endif %}
     let attributes: [::opentelemetry::KeyValue; {{ def.required | length }}] = [{% for req in def.required %}{{ h.attr_kv(req, h.ident(req.attr_param)) }}{% if not loop.last %}, {% endif %}{% endfor %}];
 {% if def.optional %}
     let attributes = attributes.into_iter().chain(options.into_iter().map(::opentelemetry::KeyValue::from));

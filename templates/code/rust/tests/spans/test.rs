@@ -55,35 +55,39 @@ fn derived_names_refinements_parent_context_and_late_attributes() {
         [],
     );
     refined.end();
-    let mut fallback = trace::start_myapp_task_run(
+    let mut other = trace::start_myapp_task_run(
         &opentelemetry::Context::new(),
         &tracer,
         trace::MyappTaskRunName::ByState,
         attribute::MyappTaskState::Other,
         [],
     );
-    fallback.end();
+    other.end();
     trace::start_myapp_name_apostrophe(
         &opentelemetry::Context::new(),
         &tracer,
+        trace::MyappNameApostropheName::ByPort,
         attribute::WorkerHostPort::from(1),
     )
     .end();
     trace::start_myapp_name_backslash(
         &opentelemetry::Context::new(),
         &tracer,
+        trace::MyappNameBackslashName::ByPort,
         attribute::WorkerHostPort::from(1),
     )
     .end();
     trace::start_myapp_name_unicode(
         &opentelemetry::Context::new(),
         &tracer,
+        trace::MyappNameUnicodeName::ByPort,
         attribute::WorkerHostPort::from(1),
     )
     .end();
     trace::start_myapp_name_control(
         &opentelemetry::Context::new(),
         &tracer,
+        trace::MyappNameControlName::ByPort,
         attribute::WorkerHostPort::from(1),
     )
     .end();
@@ -91,6 +95,7 @@ fn derived_names_refinements_parent_context_and_late_attributes() {
         trace::start_myapp_name_float(
             &opentelemetry::Context::new(),
             &tracer,
+            trace::MyappNameFloatName::ByValue,
             attribute::MyappNumberValue::from(value),
         )
         .end();
@@ -98,6 +103,7 @@ fn derived_names_refinements_parent_context_and_late_attributes() {
     trace::start_myapp_name_arrays(
         &opentelemetry::Context::new(),
         &tracer,
+        trace::MyappNameArraysName::ByValues,
         attribute::MyappArrayFlags::from(vec![true, false]),
         attribute::MyappArrayIndices::from(vec![-1, 2]),
         attribute::MyappArraySamples::from(vec![1.5, 2.5]),
@@ -145,7 +151,7 @@ fn derived_names_refinements_parent_context_and_late_attributes() {
         .iter()
         .any(|kv| kv.key.as_str() == "myapp.task.attempt"
             && kv.value == opentelemetry::Value::I64(3)));
-    assert!(spans.iter().any(|span| span.name == "myapp.task.run"));
+    assert!(spans.iter().any(|span| span.name == "run _OTHER"));
     for name in ["'1", "\\1", "é1", "\u{0008}1"] {
         assert!(spans.iter().any(|span| span.name == name));
     }
@@ -285,7 +291,7 @@ fn values_of(span: &opentelemetry_sdk::trace::SpanData, key: &str) -> Vec<opente
 }
 
 #[test]
-fn each_name_variant_names_the_span_from_its_own_template_first() {
+fn each_name_variant_names_the_span_from_its_own_template() {
     let (provider, exporter, tracer) = recording_tracer();
     let context = opentelemetry::Context::new();
     let by_state_cases = [
@@ -296,33 +302,33 @@ fn each_name_variant_names_the_span_from_its_own_template_first() {
             "run done",
         ),
         (
-            "other enum member falls back to the task ID option",
+            "other enum member with task ID option",
             attribute::MyappTaskState::Other,
             vec![trace::MyappTaskRunStartAttr::TaskId(attribute::MyappTaskId::from(
                 "task_0001",
             ))],
-            "run task_0001",
+            "run _OTHER",
         ),
         (
-            "last task ID option wins",
+            "multiple task ID options do not change the name",
             attribute::MyappTaskState::Other,
             vec![
                 trace::MyappTaskRunStartAttr::TaskId(attribute::MyappTaskId::from("t-9")),
                 trace::MyappTaskRunStartAttr::TaskId(attribute::MyappTaskId::from("t-10")),
             ],
-            "run t-10",
+            "run _OTHER",
         ),
         (
             "other enum member and empty task ID",
             attribute::MyappTaskState::Other,
             vec![trace::MyappTaskRunStartAttr::TaskId(attribute::MyappTaskId::from(""))],
-            "myapp.task.run",
+            "run _OTHER",
         ),
         (
             "other enum member and no task ID",
             attribute::MyappTaskState::Other,
             vec![],
-            "myapp.task.run",
+            "run _OTHER",
         ),
     ];
     for (case, state, options, expected) in by_state_cases {
@@ -333,16 +339,16 @@ fn each_name_variant_names_the_span_from_its_own_template_first() {
     let by_task_id_cases = [
         ("task ID set", "t-9", attribute::MyappTaskState::Done, "run t-9"),
         (
-            "empty task ID falls back to the state",
+            "empty task ID with queued state",
             "",
             attribute::MyappTaskState::Queued,
-            "run queued",
+            "run ",
         ),
         (
             "empty task ID and other enum member",
             "",
             attribute::MyappTaskState::Other,
-            "myapp.task.run",
+            "run ",
         ),
     ];
     for (case, task_id, state, expected) in by_task_id_cases {
@@ -366,7 +372,7 @@ fn each_name_variant_names_the_span_from_its_own_template_first() {
             "{case}"
         );
     }
-    for (host, expected) in [("worker-1", "dispatch worker-1:8080"), ("", "dispatch")] {
+    for (host, expected) in [("worker-1", "dispatch worker-1:8080"), ("", "dispatch :8080")] {
         trace::start_myapp_task_dispatch(
             &context,
             &tracer,
@@ -460,7 +466,7 @@ fn a_variant_value_replaces_an_option_for_the_same_attribute() {
 }
 
 #[test]
-fn derived_name_ids_cover_named_field_unit_and_fallback_variants() {
+fn explicit_name_ids_cover_named_field_unit_and_fallback_variants() {
     let (provider, exporter, tracer) = recording_tracer();
     let context = opentelemetry::Context::new();
     let cases = [
@@ -474,22 +480,22 @@ fn derived_name_ids_cover_named_field_unit_and_fallback_variants() {
             "retry worker-1:8080",
         ),
         (
-            "empty host name falls back to the state",
+            "empty host name with queued state",
             trace::MyappTaskRetryName::ByHostNameAndHostPort {
                 worker_host_name: attribute::WorkerHostName::from(""),
                 worker_host_port: attribute::WorkerHostPort::from(8080),
             },
             attribute::MyappTaskState::Queued,
-            "retry queued",
+            "retry :8080",
         ),
         (
-            "empty host name and other enum member fall back to the text",
+            "empty host name and other enum member",
             trace::MyappTaskRetryName::ByHostNameAndHostPort {
                 worker_host_name: attribute::WorkerHostName::from(""),
                 worker_host_port: attribute::WorkerHostPort::from(8080),
             },
             attribute::MyappTaskState::Other,
-            "retry",
+            "retry :8080",
         ),
         (
             "unit variant",
@@ -501,7 +507,7 @@ fn derived_name_ids_cover_named_field_unit_and_fallback_variants() {
             "unit variant with other enum member and no host",
             trace::MyappTaskRetryName::ByTaskState,
             attribute::MyappTaskState::Other,
-            "retry",
+            "retry _OTHER",
         ),
         (
             "fallback variant",
@@ -527,7 +533,7 @@ fn derived_name_ids_cover_named_field_unit_and_fallback_variants() {
     .end();
     assert_eq!(
         take_finished(&provider, &exporter).name,
-        "retry worker-3:7070"
+        "retry _OTHER"
     );
 }
 

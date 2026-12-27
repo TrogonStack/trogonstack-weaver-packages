@@ -73,7 +73,7 @@ fn literal_fallback_name_only_allocates_the_attribute_vector() {
         allocations(|| trace::start_myapp_task_dispatch(
             &context,
             &tracer,
-            trace::MyappTaskDispatchName::ByWorker,
+            trace::MyappTaskDispatchName::Fallback,
             host,
             port,
             [],
@@ -87,7 +87,7 @@ fn extreme_float_names_do_not_reallocate_the_output() {
     let context = opentelemetry::Context::new();
     for value in [f64::MAX, -f64::from_bits(1)] {
         let attribute = attribute::MyappNumberValue::from(value);
-        let (_, count) = allocations(|| trace::start_myapp_name_float(&context, &tracer, attribute));
+        let (_, count) = allocations(|| trace::start_myapp_name_float(&context, &tracer, trace::MyappNameFloatName::ByValue, attribute));
         assert_eq!(count, 2);
     }
 }
@@ -120,7 +120,7 @@ fn array_names_only_allocate_output_and_builder_attributes() {
         opentelemetry::StringValue::from("b"),
     ]);
     let (_, count) = allocations(|| {
-        trace::start_myapp_name_arrays(&context, &tracer, flags, indices, samples, tags)
+        trace::start_myapp_name_arrays(&context, &tracer, trace::MyappNameArraysName::ByValues, flags, indices, samples, tags)
     });
     assert_eq!(count, 2);
 }

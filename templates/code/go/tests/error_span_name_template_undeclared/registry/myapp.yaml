@@ -17,6 +17,10 @@ spans:
       note: Named after the queue, which the span does not declare.
       templates:
         - "run {myapp.queue.name}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_queue: "run {myapp.queue.name}"
     requirement_level: recommended
     stability: stable
     brief: One run of a task.

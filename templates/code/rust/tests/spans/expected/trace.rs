@@ -41,67 +41,50 @@ mod span_name {
     use ::std::fmt::Write as _;
 
     #[repr(Rust)]
-    pub(super) enum Part {
+    pub(super) enum Part<'a> {
         Text(&'static str),
-        Attribute(&'static str),
-        Enum(&'static str),
+        Attribute(&'a ::opentelemetry::Value),
     }
 
-    pub(super) fn select(attributes: &[::opentelemetry::KeyValue], fallback: &'static str, templates: &[&[Part]]) -> ::std::borrow::Cow<'static, str> {
-        for template in templates {
-            let Some(capacity) = capacity(attributes, template) else { continue };
-            let mut name = String::with_capacity(capacity);
-            for part in *template {
-                match part {
-                    Part::Text(text) => name.push_str(text),
-                    Part::Attribute(key) | Part::Enum(key) => {
-                        if let Some(value) = value(attributes, key) {
-                            write!(&mut name, "{value}").expect("writing a span name to String cannot fail");
-                        }
-                    }
-                }
+    pub(super) fn render(parts: &[Part<'_>]) -> ::std::borrow::Cow<'static, str> {
+        let capacity = parts.iter().map(|part| match part {
+            Part::Text(text) => text.len(),
+            Part::Attribute(value) => length(value),
+        }).sum();
+        let mut name = String::with_capacity(capacity);
+        for part in parts {
+            match part {
+                Part::Text(text) => name.push_str(text),
+                Part::Attribute(value) => write!(&mut name, "{value}").expect("writing a span name to String cannot fail"),
             }
-            return ::std::borrow::Cow::Owned(name);
         }
-        ::std::borrow::Cow::Borrowed(fallback)
+        ::std::borrow::Cow::Owned(name)
     }
 
-    fn value<'a>(attributes: &'a [::opentelemetry::KeyValue], key: &str) -> Option<&'a ::opentelemetry::Value> {
-        attributes.iter().rev().find(|attribute| attribute.key.as_str() == key).map(|attribute| &attribute.value)
-    }
-
-    fn capacity(attributes: &[::opentelemetry::KeyValue], template: &[Part]) -> Option<usize> {
-        template.iter().try_fold(0, |capacity, part| {
-            let length = match part {
-                Part::Text(text) => text.len(),
-                Part::Attribute(key) => length(value(attributes, key)?)?,
-                Part::Enum(key) => match value(attributes, key)? {
-                    ::opentelemetry::Value::String(text) if text.as_str() == "_OTHER" => return None,
-                    value => length(value)?,
-                },
-            };
-            Some(capacity + length)
-        })
-    }
-
-    fn length(value: &::opentelemetry::Value) -> Option<usize> {
+    // Reserve space for full decimal notation, including subnormal doubles.
+    fn length(value: &::opentelemetry::Value) -> usize {
         use ::opentelemetry::{Array, Value};
         match value {
-            Value::String(text) if text.as_str().is_empty() => None,
-            Value::String(text) => Some(text.as_str().len()),
-            Value::I64(_) => Some(20),
-            Value::F64(_) => Some(328),
-            Value::Bool(_) => Some(5),
-            Value::Array(Array::String(values)) if values.is_empty() => None,
-            Value::Array(Array::String(values)) => Some(values.iter().map(|value| value.as_str().len() + 3).sum::<usize>() + 2),
-            Value::Array(Array::I64(values)) => (!values.is_empty()).then(|| values.len() * 21 + 2),
-            Value::Array(Array::F64(values)) => (!values.is_empty()).then(|| values.len() * 328 + 2),
-            Value::Array(Array::Bool(values)) => (!values.is_empty()).then(|| values.len() * 6 + 2),
-            _ => Some(0),
+            Value::String(text) => text.as_str().len(),
+            Value::I64(_) => 20,
+            Value::F64(_) => 328,
+            Value::Bool(_) => 5,
+            Value::Array(Array::String(values)) => values.iter().map(|value| value.as_str().len() + 3).sum::<usize>() + 2,
+            Value::Array(Array::I64(values)) => values.len() * 21 + 2,
+            Value::Array(Array::F64(values)) => values.len() * 328 + 2,
+            Value::Array(Array::Bool(values)) => values.len() * 6 + 2,
+            _ => 0,
         }
     }
 }
 
+/// The name template a `myapp.name.apostrophe` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum MyappNameApostropheName {
+    /// `'{worker.host.port}`
+    ByPort,
+}
 /// Synthetic escaped name.
 #[repr(transparent)]
 pub struct MyappNameApostrophe<S> {
@@ -136,14 +119,23 @@ impl MyappNameApostrophe<()> {
     pub const NAME: &'static str = "myapp.name.apostrophe";
 }
 
-/// The span is named from the first of these templates whose attributes are all set and not empty: `'{worker.host.port}`. Otherwise it is named `myapp.name.apostrophe`.
-pub fn r#start_myapp_name_apostrophe<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameApostrophe<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#worker_host_port)].into_iter().collect();
-    let name = span_name::select(&attributes, "myapp.name.apostrophe", &[
-        &[span_name::Part::Text("\u{0027}"), span_name::Part::Attribute("worker.host.port")],
-    ]);
+pub fn r#start_myapp_name_apostrophe<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappNameApostropheName, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameApostrophe<T::Span> {
+    let mut attributes = ::std::vec::Vec::with_capacity(1);
+    attributes.extend([::opentelemetry::KeyValue::from(r#worker_host_port)]);
+    let name = match name {
+        MyappNameApostropheName::ByPort => {
+            span_name::render(&[span_name::Part::Text("\u{0027}"), span_name::Part::Attribute(&attributes[0].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameApostrophe { span }
+}
+/// The name template a `myapp.name.arrays` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum MyappNameArraysName {
+    /// `{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}`
+    ByValues,
 }
 /// A span named from array values.
 #[repr(transparent)]
@@ -179,14 +171,23 @@ impl MyappNameArrays<()> {
     pub const NAME: &'static str = "myapp.name.arrays";
 }
 
-/// The span is named from the first of these templates whose attributes are all set and not empty: `{myapp.array.tags}:{myapp.array.indices}:{myapp.array.samples}:{myapp.array.flags}`. Otherwise it is named `myapp.name.arrays`.
-pub fn r#start_myapp_name_arrays<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#myapp_array_flags: super::attribute::MyappArrayFlags, r#myapp_array_indices: super::attribute::MyappArrayIndices, r#myapp_array_samples: super::attribute::MyappArraySamples, r#myapp_array_tags: super::attribute::MyappArrayTags) -> MyappNameArrays<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#myapp_array_flags), ::opentelemetry::KeyValue::from(r#myapp_array_indices), ::opentelemetry::KeyValue::from(r#myapp_array_samples), ::opentelemetry::KeyValue::from(r#myapp_array_tags)].into_iter().collect();
-    let name = span_name::select(&attributes, "myapp.name.arrays", &[
-        &[span_name::Part::Attribute("myapp.array.tags"), span_name::Part::Text(":"), span_name::Part::Attribute("myapp.array.indices"), span_name::Part::Text(":"), span_name::Part::Attribute("myapp.array.samples"), span_name::Part::Text(":"), span_name::Part::Attribute("myapp.array.flags")],
-    ]);
+pub fn r#start_myapp_name_arrays<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappNameArraysName, r#myapp_array_flags: super::attribute::MyappArrayFlags, r#myapp_array_indices: super::attribute::MyappArrayIndices, r#myapp_array_samples: super::attribute::MyappArraySamples, r#myapp_array_tags: super::attribute::MyappArrayTags) -> MyappNameArrays<T::Span> {
+    let mut attributes = ::std::vec::Vec::with_capacity(4);
+    attributes.extend([::opentelemetry::KeyValue::from(r#myapp_array_flags), ::opentelemetry::KeyValue::from(r#myapp_array_indices), ::opentelemetry::KeyValue::from(r#myapp_array_samples), ::opentelemetry::KeyValue::from(r#myapp_array_tags)]);
+    let name = match name {
+        MyappNameArraysName::ByValues => {
+            span_name::render(&[span_name::Part::Attribute(&attributes[3].value), span_name::Part::Text(":"), span_name::Part::Attribute(&attributes[1].value), span_name::Part::Text(":"), span_name::Part::Attribute(&attributes[2].value), span_name::Part::Text(":"), span_name::Part::Attribute(&attributes[0].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameArrays { span }
+}
+/// The name template a `myapp.name.backslash` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum MyappNameBackslashName {
+    /// `\{worker.host.port}`
+    ByPort,
 }
 /// Synthetic escaped name.
 #[repr(transparent)]
@@ -222,14 +223,23 @@ impl MyappNameBackslash<()> {
     pub const NAME: &'static str = "myapp.name.backslash";
 }
 
-/// The span is named from the first of these templates whose attributes are all set and not empty: `\{worker.host.port}`. Otherwise it is named `myapp.name.backslash`.
-pub fn r#start_myapp_name_backslash<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameBackslash<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#worker_host_port)].into_iter().collect();
-    let name = span_name::select(&attributes, "myapp.name.backslash", &[
-        &[span_name::Part::Text("\\"), span_name::Part::Attribute("worker.host.port")],
-    ]);
+pub fn r#start_myapp_name_backslash<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappNameBackslashName, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameBackslash<T::Span> {
+    let mut attributes = ::std::vec::Vec::with_capacity(1);
+    attributes.extend([::opentelemetry::KeyValue::from(r#worker_host_port)]);
+    let name = match name {
+        MyappNameBackslashName::ByPort => {
+            span_name::render(&[span_name::Part::Text("\\"), span_name::Part::Attribute(&attributes[0].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameBackslash { span }
+}
+/// The name template a `myapp.name.control` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum MyappNameControlName {
+    /// `\b{worker.host.port}`
+    ByPort,
 }
 /// Synthetic escaped name.
 #[repr(transparent)]
@@ -265,14 +275,23 @@ impl MyappNameControl<()> {
     pub const NAME: &'static str = "myapp.name.control";
 }
 
-/// The span is named from the first of these templates whose attributes are all set and not empty: `\b{worker.host.port}`. Otherwise it is named `myapp.name.control`.
-pub fn r#start_myapp_name_control<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameControl<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#worker_host_port)].into_iter().collect();
-    let name = span_name::select(&attributes, "myapp.name.control", &[
-        &[span_name::Part::Text("\u{0008}"), span_name::Part::Attribute("worker.host.port")],
-    ]);
+pub fn r#start_myapp_name_control<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappNameControlName, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameControl<T::Span> {
+    let mut attributes = ::std::vec::Vec::with_capacity(1);
+    attributes.extend([::opentelemetry::KeyValue::from(r#worker_host_port)]);
+    let name = match name {
+        MyappNameControlName::ByPort => {
+            span_name::render(&[span_name::Part::Text("\u{0008}"), span_name::Part::Attribute(&attributes[0].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameControl { span }
+}
+/// The name template a `myapp.name.float` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum MyappNameFloatName {
+    /// `{myapp.number.value}`
+    ByValue,
 }
 /// A span named from a floating point value.
 #[repr(transparent)]
@@ -308,12 +327,14 @@ impl MyappNameFloat<()> {
     pub const NAME: &'static str = "myapp.name.float";
 }
 
-/// The span is named from the first of these templates whose attributes are all set and not empty: `{myapp.number.value}`. Otherwise it is named `myapp.name.float`.
-pub fn r#start_myapp_name_float<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#myapp_number_value: super::attribute::MyappNumberValue) -> MyappNameFloat<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#myapp_number_value)].into_iter().collect();
-    let name = span_name::select(&attributes, "myapp.name.float", &[
-        &[span_name::Part::Attribute("myapp.number.value")],
-    ]);
+pub fn r#start_myapp_name_float<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappNameFloatName, r#myapp_number_value: super::attribute::MyappNumberValue) -> MyappNameFloat<T::Span> {
+    let mut attributes = ::std::vec::Vec::with_capacity(1);
+    attributes.extend([::opentelemetry::KeyValue::from(r#myapp_number_value)]);
+    let name = match name {
+        MyappNameFloatName::ByValue => {
+            span_name::render(&[span_name::Part::Attribute(&attributes[0].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameFloat { span }
 }
@@ -376,6 +397,13 @@ pub fn r#start_myapp_name_static<'a, T: ::opentelemetry::trace::Tracer>(context:
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameStatic { span }
 }
+/// The name template a `myapp.name.unicode` span starts with.
+#[repr(Rust)]
+#[derive(Clone, Debug)]
+pub enum MyappNameUnicodeName {
+    /// `é{worker.host.port}`
+    ByPort,
+}
 /// Synthetic escaped name.
 #[repr(transparent)]
 pub struct MyappNameUnicode<S> {
@@ -410,12 +438,14 @@ impl MyappNameUnicode<()> {
     pub const NAME: &'static str = "myapp.name.unicode";
 }
 
-/// The span is named from the first of these templates whose attributes are all set and not empty: `é{worker.host.port}`. Otherwise it is named `myapp.name.unicode`.
-pub fn r#start_myapp_name_unicode<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameUnicode<T::Span> {
-    let attributes: ::std::vec::Vec<::opentelemetry::KeyValue> = [::opentelemetry::KeyValue::from(r#worker_host_port)].into_iter().collect();
-    let name = span_name::select(&attributes, "myapp.name.unicode", &[
-        &[span_name::Part::Text("é"), span_name::Part::Attribute("worker.host.port")],
-    ]);
+pub fn r#start_myapp_name_unicode<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappNameUnicodeName, r#worker_host_port: super::attribute::WorkerHostPort) -> MyappNameUnicode<T::Span> {
+    let mut attributes = ::std::vec::Vec::with_capacity(1);
+    attributes.extend([::opentelemetry::KeyValue::from(r#worker_host_port)]);
+    let name = match name {
+        MyappNameUnicodeName::ByPort => {
+            span_name::render(&[span_name::Part::Text("é"), span_name::Part::Attribute(&attributes[0].value)])
+        }
+    };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
     MyappNameUnicode { span }
 }
@@ -568,7 +598,6 @@ impl MyappTaskDispatch<()> {
     pub const NAME: &'static str = "myapp.task.dispatch";
 }
 
-/// The span is named from the template that `name` chooses. If a value of that template is empty, the span is named from the first other template whose attributes are all set and not empty, in this order: `dispatch {worker.host.name}:{worker.host.port}`. Otherwise it is named `dispatch`.
 pub fn r#start_myapp_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappTaskDispatchName, r#worker_host_name: super::attribute::WorkerHostName, r#worker_host_port: super::attribute::WorkerHostPort, options: impl IntoIterator<Item = MyappTaskDispatchStartAttr>) -> MyappTaskDispatch<T::Span> {
     let options = options.into_iter();
     let mut attributes = ::std::vec::Vec::with_capacity(2 + options.size_hint().0);
@@ -576,9 +605,7 @@ pub fn r#start_myapp_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(contex
     let name = match name {
         MyappTaskDispatchName::ByWorker => {
             attributes.extend(options.map(::opentelemetry::KeyValue::from));
-            span_name::select(&attributes, "dispatch", &[
-                &[span_name::Part::Text("dispatch "), span_name::Part::Attribute("worker.host.name"), span_name::Part::Text(":"), span_name::Part::Attribute("worker.host.port")],
-            ])
+            span_name::render(&[span_name::Part::Text("dispatch "), span_name::Part::Attribute(&attributes[0].value), span_name::Part::Text(":"), span_name::Part::Attribute(&attributes[1].value)])
         }
         MyappTaskDispatchName::Fallback => {
             attributes.extend(options.map(::opentelemetry::KeyValue::from));
@@ -676,7 +703,6 @@ impl MyappTaskRetry<()> {
     pub const NAME: &'static str = "myapp.task.retry";
 }
 
-/// The span is named from the template that `name` chooses. If a value of that template is empty or `_OTHER`, the span is named from the first other template whose attributes are all set, not empty, and not `_OTHER`, in this order: `retry {worker.host.name}:{worker.host.port}`, `retry {myapp.task.state}`. Otherwise it is named `retry`.
 pub fn r#start_myapp_task_retry<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappTaskRetryName, r#myapp_task_state: super::attribute::MyappTaskState, options: impl IntoIterator<Item = MyappTaskRetryStartAttr>) -> MyappTaskRetry<T::Span> {
     let options = options.into_iter();
     let mut attributes = ::std::vec::Vec::with_capacity(3 + options.size_hint().0);
@@ -686,17 +712,11 @@ pub fn r#start_myapp_task_retry<'a, T: ::opentelemetry::trace::Tracer>(context: 
             attributes.push(::opentelemetry::KeyValue::from(r#worker_host_name));
             attributes.push(::opentelemetry::KeyValue::from(r#worker_host_port));
             attributes.extend(options.filter(|option| !matches!(option, MyappTaskRetryStartAttr::HostName(_) | MyappTaskRetryStartAttr::HostPort(_))).map(::opentelemetry::KeyValue::from));
-            span_name::select(&attributes, "retry", &[
-                &[span_name::Part::Text("retry "), span_name::Part::Attribute("worker.host.name"), span_name::Part::Text(":"), span_name::Part::Attribute("worker.host.port")],
-                &[span_name::Part::Text("retry "), span_name::Part::Enum("myapp.task.state")],
-            ])
+            span_name::render(&[span_name::Part::Text("retry "), span_name::Part::Attribute(&attributes[1].value), span_name::Part::Text(":"), span_name::Part::Attribute(&attributes[2].value)])
         }
         MyappTaskRetryName::ByTaskState => {
             attributes.extend(options.map(::opentelemetry::KeyValue::from));
-            span_name::select(&attributes, "retry", &[
-                &[span_name::Part::Text("retry "), span_name::Part::Enum("myapp.task.state")],
-                &[span_name::Part::Text("retry "), span_name::Part::Attribute("worker.host.name"), span_name::Part::Text(":"), span_name::Part::Attribute("worker.host.port")],
-            ])
+            span_name::render(&[span_name::Part::Text("retry "), span_name::Part::Attribute(&attributes[0].value)])
         }
         MyappTaskRetryName::Fallback => {
             attributes.extend(options.map(::opentelemetry::KeyValue::from));
@@ -788,7 +808,6 @@ impl MyappTaskRun<()> {
     pub const NAME: &'static str = "myapp.task.run";
 }
 
-/// The span is named from the template that `name` chooses. If a value of that template is empty or `_OTHER`, the span is named from the first other template whose attributes are all set, not empty, and not `_OTHER`, in this order: `run {myapp.task.id}`, `run {myapp.task.state}`. Otherwise it is named `myapp.task.run`.
 pub fn r#start_myapp_task_run<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: MyappTaskRunName, r#myapp_task_state: super::attribute::MyappTaskState, options: impl IntoIterator<Item = MyappTaskRunStartAttr>) -> MyappTaskRun<T::Span> {
     let options = options.into_iter();
     let mut attributes = ::std::vec::Vec::with_capacity(2 + options.size_hint().0);
@@ -797,17 +816,11 @@ pub fn r#start_myapp_task_run<'a, T: ::opentelemetry::trace::Tracer>(context: im
         MyappTaskRunName::ByTaskId { r#myapp_task_id } => {
             attributes.push(::opentelemetry::KeyValue::from(r#myapp_task_id));
             attributes.extend(options.filter(|option| !matches!(option, MyappTaskRunStartAttr::TaskId(_))).map(::opentelemetry::KeyValue::from));
-            span_name::select(&attributes, "myapp.task.run", &[
-                &[span_name::Part::Text("run "), span_name::Part::Attribute("myapp.task.id")],
-                &[span_name::Part::Text("run "), span_name::Part::Enum("myapp.task.state")],
-            ])
+            span_name::render(&[span_name::Part::Text("run "), span_name::Part::Attribute(&attributes[1].value)])
         }
         MyappTaskRunName::ByState => {
             attributes.extend(options.map(::opentelemetry::KeyValue::from));
-            span_name::select(&attributes, "myapp.task.run", &[
-                &[span_name::Part::Text("run "), span_name::Part::Enum("myapp.task.state")],
-                &[span_name::Part::Text("run "), span_name::Part::Attribute("myapp.task.id")],
-            ])
+            span_name::render(&[span_name::Part::Text("run "), span_name::Part::Attribute(&attributes[0].value)])
         }
     };
     let span = tracer.start(context, name, ::opentelemetry::trace::SpanKind::Internal, attributes);
@@ -896,7 +909,6 @@ impl WorkerTaskDispatch<()> {
     pub const NAME: &'static str = "myapp.task.dispatch";
 }
 
-/// The span is named from the template that `name` chooses. If a value of that template is empty, the span is named from the first other template whose attributes are all set and not empty, in this order: `dispatch {worker.host.name}:{worker.host.port}`. Otherwise it is named `dispatch`.
 pub fn r#start_worker_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(context: impl Into<super::tracer::SpanStart<'a>>, tracer: &super::tracer::Tracer<T>, name: WorkerTaskDispatchName, r#myapp_task_attempt: super::attribute::MyappTaskAttempt, r#worker_host_name: super::attribute::WorkerHostName, r#worker_host_port: super::attribute::WorkerHostPort, options: impl IntoIterator<Item = WorkerTaskDispatchStartAttr>) -> WorkerTaskDispatch<T::Span> {
     let options = options.into_iter();
     let mut attributes = ::std::vec::Vec::with_capacity(3 + options.size_hint().0);
@@ -904,9 +916,7 @@ pub fn r#start_worker_task_dispatch<'a, T: ::opentelemetry::trace::Tracer>(conte
     let name = match name {
         WorkerTaskDispatchName::ByWorker => {
             attributes.extend(options.map(::opentelemetry::KeyValue::from));
-            span_name::select(&attributes, "dispatch", &[
-                &[span_name::Part::Text("dispatch "), span_name::Part::Attribute("worker.host.name"), span_name::Part::Text(":"), span_name::Part::Attribute("worker.host.port")],
-            ])
+            span_name::render(&[span_name::Part::Text("dispatch "), span_name::Part::Attribute(&attributes[1].value), span_name::Part::Text(":"), span_name::Part::Attribute(&attributes[2].value)])
         }
         WorkerTaskDispatchName::Fallback => {
             attributes.extend(options.map(::opentelemetry::KeyValue::from));

@@ -9,7 +9,7 @@ spans:
   - type: myapp.task.run
     kind: internal
     name:
-      note: One template, so it needs no ID.
+      note: One explicitly named template.
       templates:
         - "run {myapp.task.id}"
     annotations:

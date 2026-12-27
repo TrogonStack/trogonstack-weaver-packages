@@ -44,6 +44,10 @@ spans:
       note: "`{server.address}:{server.port}`"
       templates:
         - "{server.address}:{server.port}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_server: "{server.address}:{server.port}"
     attributes:
       - ref: server.address
         requirement_level: required

@@ -44,28 +44,28 @@ func TestStarterAllocationsWithANonRecordingTracer(t *testing.T) {
 		{
 			name: "3 for the tracer, 2 for the attributes, 1 for a name from an int attribute",
 			start: func(ctx context.Context, tracer semconvtracer.Tracer) {
-				myappspan.StartNameAttempt(ctx, tracer, myappattr.NewTaskAttempt(math.MinInt64))
+				myappspan.StartNameAttemptByAttempt(ctx, tracer, myappattr.NewTaskAttempt(math.MinInt64))
 			},
 			want: 6,
 		},
 		{
 			name: "3 for the tracer, 2 for the attributes, 1 for a name from a float attribute",
 			start: func(ctx context.Context, tracer semconvtracer.Tracer) {
-				myappspan.StartNameFloat(ctx, tracer, myappattr.NewNumberValue(-math.MaxFloat64))
+				myappspan.StartNameFloatByValue(ctx, tracer, myappattr.NewNumberValue(-math.MaxFloat64))
 			},
 			want: 6,
 		},
 		{
 			name: "3 for the tracer, 3 for the attributes and the array, 2 for copies of the array, 1 for a name from an array attribute",
 			start: func(ctx context.Context, tracer semconvtracer.Tracer) {
-				myappspan.StartNameIndices(ctx, tracer, myappattr.NewArrayIndices(math.MinInt64, 2))
+				myappspan.StartNameIndicesByIndices(ctx, tracer, myappattr.NewArrayIndices(math.MinInt64, 2))
 			},
 			want: 9,
 		},
 		{
 			name: "3 for the tracer, 2 for the attributes, 0 for a literal fallback name",
 			start: func(ctx context.Context, tracer semconvtracer.Tracer) {
-				myappspan.StartTaskDispatchByWorker(ctx, tracer, workerattr.NewHostName(""), workerattr.NewHostPort(8080))
+				myappspan.StartTaskDispatchFallback(ctx, tracer, workerattr.NewHostName(""), workerattr.NewHostPort(8080))
 			},
 			want: 5,
 		},
