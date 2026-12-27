@@ -53,3 +53,34 @@ metrics:
     annotations:
       code_generation:
         exclude: true
+spans:
+  - type: sample.work
+    kind: producer
+    stability: stable
+    requirement_level: recommended
+    brief: Enqueue work.
+    name:
+      note: Prefer the optional label if available.
+      templates:
+        - "enqueue {sample.optional}"
+        - "enqueue {sample.state}"
+    attributes:
+      - ref: sample.optional
+      - ref: sample.state
+  - type: sample.preview
+    kind: internal
+    stability: development
+    requirement_level: recommended
+    brief: Preview work.
+    name:
+      note: Use the span type.
+  - type: sample.private
+    kind: internal
+    stability: stable
+    requirement_level: recommended
+    brief: Internal diagnostics.
+    name:
+      note: Use the span type.
+    annotations:
+      code_generation:
+        exclude: true

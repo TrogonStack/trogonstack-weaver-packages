@@ -1,0 +1,20 @@
+{% macro declaration(span) %}
+{% if span.templates %}
+
+function name{{ span.type_name }}Span(attributes: {{ span.type_name }}SpanAttributes): string {
+{% for parts in span.templates %}
+  if (
+{% for part in parts | selectattr("field") %}
+    attributes.{{ part.field }} !== undefined && String(attributes.{{ part.field }}) !== ""{% if part.enum %} && String(attributes.{{ part.field }}) !== "_OTHER"{% endif %}{{ " &&" if not loop.last }}
+{% endfor %}
+  ) {
+    return {% for part in parts %}{% if part.field %}String(attributes.{{ part.field }}){% else %}{{ part.text | tojson }}{% endif %}{{ " + " if not loop.last }}{% endfor %};
+  }
+{% endfor %}
+  return {{ span.fallback | tojson }};
+}
+{% endif %}
+{% endmacro %}
+{% macro expression(span) -%}
+{% if span.templates %}name{{ span.type_name }}Span(attributes){% else %}{{ span.fallback | tojson }}{% endif %}
+{%- endmacro %}

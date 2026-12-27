@@ -1,0 +1,66 @@
+file_format: definition/2
+attributes:
+  - key: worker.task.state
+    type:
+      members:
+        - id: queued
+          value: queued
+          stability: stable
+          brief: Waiting to run.
+        - id: done
+          value: done
+          stability: stable
+          brief: Finished.
+        - id: other
+          value: _OTHER
+          stability: stable
+          brief: A different state.
+    stability: stable
+    brief: State of the task.
+  - key: worker.task.id
+    type: string
+    stability: stable
+    brief: Task identifier.
+    examples: ["task-1"]
+  - key: worker.task.attempt
+    type: int
+    stability: stable
+    brief: Number of attempts.
+    examples: [1]
+  - key: worker.tags
+    type: string[]
+    stability: stable
+    brief: Task labels.
+    examples: [["priority"]]
+spans:
+  - type: worker.task.run
+    kind: client
+    stability: stable
+    requirement_level: recommended
+    brief: Run a queued task.
+    name:
+      note: Use the state when known.
+      templates:
+        - "run {worker.task.state}"
+        - run
+    attributes:
+      - ref: worker.task.state
+        requirement_level: required
+      - ref: worker.task.id
+        sampling_relevant: true
+      - ref: worker.task.attempt
+      - ref: worker.tags
+      - ref: remote.status
+  - type: worker.idle
+    kind: internal
+    stability: stable
+    requirement_level: recommended
+    brief: Wait for a task.
+    name:
+      note: Use the span type.
+span_refinements:
+  - id: worker.task.retry
+    ref: worker.task.run
+    attributes:
+      - ref: worker.task.attempt
+        requirement_level: required

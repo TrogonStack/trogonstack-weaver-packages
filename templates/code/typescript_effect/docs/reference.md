@@ -1,10 +1,48 @@
 # Generated API and parameters
 
-The output is `metrics.ts`. Names retain their full registry namespace:
+The package generates `metrics.ts` and, when the registry has spans after
+filtering, `spans.ts`. Names retain their full registry namespace.
 `worker.task.duration` produces `updateWorkerTaskDuration` and, when it has
 attributes, `WorkerTaskDurationAttributes`. Time histograms also produce
 `trackDurationWorkerTaskDuration`. Instruments stay private.
 Metric names and attribute keys are preserved in recorded telemetry.
+
+## Spans
+
+Wrap an Effect with the function generated for its span type. The
+[worker registry](../tests/spans/registry/model.yaml) defines a client span
+called `worker.task.run` and a refinement called `worker.task.retry`.
+
+```ts
+import * as Effect from "effect/Effect";
+import {
+  annotateWorkerTaskRunSpan,
+  withWorkerTaskRunSpan,
+} from "./semconv/spans.ts";
+
+const program = Effect.gen(function* () {
+  yield* annotateWorkerTaskRunSpan({ taskAttempt: 1 });
+  return yield* runTask;
+}).pipe(withWorkerTaskRunSpan({ taskState: "queued", taskId: "task-1" }));
+```
+
+The wrapper starts a span when the Effect runs and sets it as the parent of
+nested spans. Effect ends it on success, failure, or interruption. It preserves
+the result, typed failure, and service requirements other than the parent
+span it supplies. Configure tracing in your application's Effect runtime.
+
+The example records `run queued`. The name comes from the first usable
+`name.templates` entry in registry order. Missing or empty values and the
+enum value `_OTHER` skip a template. The fallback is the base span type.
+The generator treats `name.note` as prose. Refinements get separate wrappers
+that enforce their own requirements.
+
+The wrapper accepts required and optional fields. Only optional fields that
+are not sampling-relevant can be updated later. The annotation helper writes
+to the **current span**, so call it inside the intended wrapper. A span with
+no updatable fields has no annotation helper. Span attributes retain numeric,
+boolean, and array values. Enum fields use literal unions, so a matching
+upstream constant can be passed directly.
 
 ## Instruments
 
@@ -106,4 +144,6 @@ Instrument identifiers `value`, `attributes`, `labels`, and `measurement` are re
 the generated helpers and fail generation. When time histograms exist, `Effect` and
 `Clock` are reserved for imports; when a wrapper fills `error.type`, `Cause`, `Exit`,
 `Omit`, `Option`, and `errorTypeOf` are reserved too.
-Other signal kinds do not produce code in this metrics-only package.
+Span identifier collisions, missing required fields after filtering, and
+undeclared attributes in span name templates also fail generation. Events
+and entities do not produce code.

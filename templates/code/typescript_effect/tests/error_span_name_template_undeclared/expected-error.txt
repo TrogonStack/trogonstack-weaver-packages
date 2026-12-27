@@ -1,0 +1,1 @@
+failed: "span myapp.task.run names an undeclared attribute"

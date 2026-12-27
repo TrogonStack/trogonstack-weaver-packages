@@ -1,4 +1,4 @@
-# TypeScript attributes and metrics on the OpenTelemetry JavaScript API.
+# TypeScript attributes, metrics, and spans on the OpenTelemetry JavaScript API.
 # See README.md for what this package generates and the full parameter docs.
 # Override params per registry via `--param key=value` or `--params <file>`.
 whitespace_control:
@@ -6,8 +6,8 @@ whitespace_control:
   lstrip_blocks: true
 
 params:
-  # Instrumentation scope baked into the generated `Meter`. An empty version
-  # passes no version to `getMeter`.
+  # Instrumentation scope baked into the generated meter and tracer. An empty version
+  # passes no version to either provider.
   instrumentation_name: generated-semconv
   instrumentation_version: ""
 
@@ -234,6 +234,75 @@ templates:
           metrics: sort_by(.name),
           uses_attribute_types: any(.[]; .uses_attribute_types)
         })
+
+  - template: spans.ts.j2
+    application_mode: each
+    file_name: spans.ts
+    filter: |-
+      def kept($o): stability_filter($o) | code_generation_exclude_filter($o) | deprecated_filter($o);
+      def pascal: gsub("[._]"; " ") | split(" ") | map(.[0:1] |= ascii_upcase) | join("");
+      def unprefixed: split(".") as $s
+        | if ($s | length) > 1 and ($vendor_prefixes | any(. == $s[0])) then $s[1:] else $s end
+        | join(".");
+      def deprecation: if . == null then null else (.note // .renamed_to // .reason) end;
+      def valid: test("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)*$");
+      def value_type($o):
+        .key as $key
+        | if (.type | type) == "object" then
+            (.type.members | kept($o)) as $members
+            | if ($members | length) == 0 then error("span attribute \($key) has no supported enum members")
+              elif ($members | all(.value | type == "string")) or ($members | all(.value | type == "boolean")) or ($members | all(.value | type == "number"))
+              then ($members | map(.value | tojson) | join(" | "))
+              else error("span attribute \($key) has mixed enum values") end
+          else .type as $t
+            | {"string": "string", "int": "number", "double": "number", "boolean": "boolean",
+               "string[]": "readonly string[]", "int[]": "readonly number[]",
+               "double[]": "readonly number[]", "boolean[]": "readonly boolean[]"}[$t]
+              // error("unsupported span attribute \($key) of type \($t)")
+          end;
+      def field($namespace; $o; $local):
+        .key as $key
+        | (.key | unprefixed | split(".") | if length > 1 and .[0] == $namespace then .[1:] else . end
+           | join(".") | pascal | .[0:1] |= ascii_downcase) as $field
+        | if ($key | valid | not) or ($field | test("^[A-Za-z][A-Za-z0-9]*$") | not)
+          then error("span attribute \($key) cannot become a TypeScript field")
+          elif (["constructor", "toString", "toLocaleString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable"] | any(. == $field))
+          then error("span attribute \($key) shadows Object.prototype")
+          else . + {field: $field, deprecation: (.deprecated | deprecation), required: (.requirement_level == "required"), local: ($local | has($key)),
+                    ts_type: (if $local | has($key) then "attributes.\($key | unprefixed | pascal)" else value_type($o) end),
+                    array: (.type | type == "string" and endswith("[]")), enum: ((.type | type) == "object")} end;
+      def templates($declared):
+        .id as $id | .attributes as $attrs
+        | [(.name.templates // [])[]
+           | if (.attributes - $declared | length) > 0 then error("span \($id) names an undeclared attribute")
+             elif (.attributes - ($attrs | map(.key)) | length) > 0 then empty
+             else [.parts[] | if .type == "attribute" then .attribute as $key | $attrs[] | select(.key == $key)
+                              else {text: .value} end] end];
+      {v2: true, exclude_deprecated: $exclude_deprecated, stable_only: $stable_only} as $opts
+      | (semconv_grouped_attributes($opts) | map(.attributes) | add // []
+         | map(select((.type | type) == "object" or (.type as $t | ["string", "boolean", "int", "double", "string[]", "boolean[]", "int[]", "double[]"] | any(. == $t))))
+         | map({key: .key, value: true}) | from_entries) as $local
+      | (.registry.spans // [] | kept($opts) | map(. + {id: .type})) as $base
+      | ($base + (.refinements.spans // [] | kept($opts) | map(select(.id != .type and (.type as $t | $base | any(.type == $t))))))
+      | map(.id as $id
+          | if (.id | valid | not) then error("span \($id) cannot become a TypeScript identifier") else . end
+          | .deprecation = (.deprecated | deprecation)
+          | .type_name = (.id | unprefixed | pascal)
+          | (.type | unprefixed | split(".") | first) as $ns
+          | (.attributes // []) as $declared
+          | .attributes = ($declared | kept($opts) | sort_by(.key) | map(field($ns; $opts; $local)))
+          | if (($declared | map(select(.requirement_level == "required") | .key)) - (.attributes | map(.key)) | length) > 0
+            then error("span \($id) loses required attributes through filtering")
+            elif (.attributes | group_by(.field) | any(length > 1))
+            then error("span \($id) has colliding attribute fields") else . end
+          | .has_required = (.attributes | any(.required))
+          | .late = (.attributes | map(select(.required == false and .sampling_relevant != true)))
+          | templates($declared | map(.key)) as $names
+          | ([$names | to_entries[] | select(.value | all(has("text"))) | .key] | first) as $literal
+          | .templates = (if $literal == null then $names else $names[:$literal] end)
+          | .fallback = (if $literal == null then .type else ($names[$literal] | map(.text) | join("")) end))
+      | if (group_by(.type_name) | any(length > 1)) then error("spans have colliding TypeScript identifiers")
+        elif length == 0 then [] else [{spans: sort_by(.id), uses_attribute_types: any(.[]; .attributes | any(.local))}] end
 
 comment_formats:
   typescript:

@@ -1,16 +1,16 @@
 # TypeScript Template Package
 
-Generates typed attributes and metric instruments on the vanilla
+Generates typed attributes, metric instruments, and spans on the vanilla
 `@opentelemetry/api` from a Weaver version 2 semantic convention registry. The
 generated code does not depend on Effect or on any SDK package.
 
 Stability: Development. Generated code is tested against `@opentelemetry/api`
-1.9.1 and `@opentelemetry/sdk-metrics` 2.12.0, and it needs
+1.9.1, `@opentelemetry/sdk-metrics` 2.12.0, and `@opentelemetry/sdk-trace` 2.12.0.
+The generated module needs
 `@opentelemetry/api` `>=1.9.0 <1.10.0`.
 
-Only attributes and metrics are rendered. Spans, events, and entities in the
-registry are skipped, and they do not fail generation. For Effect, see the
-[Effect TypeScript metrics](../typescript_effect/README.md) package.
+Events and entities are skipped. For Effect, see the
+[Effect TypeScript metrics and spans](../typescript_effect/README.md) package.
 
 ## Generate and use a module
 
@@ -58,15 +58,16 @@ duration.record(0.42, { taskId: "task-1", taskState: MyappTaskState.Done });
 | `schema.ts`     | `SCHEMA_URL`, the schema URL of the registry. Always generated.                  |
 | `attributes.ts` | One constant and one type per attribute. Generated when attributes are rendered. |
 | `metrics.ts`    | `getMeter`, and a class per metric. Generated when the registry holds a metric.  |
+| `spans.ts`      | `getTracer` and typed span starters when spans remain after filtering.           |
 
-The three modules keep the dependencies one way. `metrics.ts` imports the
+The modules keep the dependencies one way. `metrics.ts` imports the
 attribute types from `attributes.ts` with `import type`, so code that only
 names an attribute does not load the OpenTelemetry API. `schema.ts` holds one
 constant, so a tool that only needs the schema URL can import it alone. An
 empty registry produces only `schema.ts`, and a registry without metrics
 produces no `metrics.ts`.
 
-Every top-level statement in the three modules is free of side effects, so a
+Every top-level statement in the generated modules is free of side effects, so a
 bundler drops each class, function, and constant that the application does not
 import. The test suite holds that line for esbuild, which is stricter about it
 than Rollup. The classes use no static fields or static blocks, because a
@@ -104,6 +105,52 @@ enums with string, integer, double, or boolean members. Attributes of type
 An attribute imported from a dependency registry is inlined as a type and has
 no constant, because this package does not know where the dependency lives.
 Enums from a dependency become literal unions.
+
+### Spans
+
+Call `getTracer(provider)` to bind a tracer to the registry schema and
+instrumentation scope. Start a span with the generated function and end it in
+`finally`. The [worker registry](tests/spans/registry/model.yaml) defines
+`worker.task.run` and its `worker.task.retry` refinement.
+
+```ts
+import * as api from "@opentelemetry/api";
+import { WorkerTaskState } from "./semconv/attributes.ts";
+import { getTracer, startWorkerTaskRunSpan } from "./semconv/spans.ts";
+
+const tracer = getTracer(api.trace.getTracerProvider());
+const span = startWorkerTaskRunSpan(tracer, {
+  taskState: WorkerTaskState.Queued,
+  taskId: "task-1",
+});
+try {
+  await api.context.with(span.context, runTask);
+  span.setAttributes({ taskAttempt: 1 });
+} catch (error) {
+  span.setStatus({ code: api.SpanStatusCode.ERROR });
+  throw error;
+} finally {
+  span.end();
+}
+```
+
+The starter uses the active context unless you pass a parent context as the
+last argument. Starting a span does not activate it. Pass `span.context` to
+child starters or use `api.context.with` with an installed context manager.
+The handle also exposes `spanContext()`, `isRecording()`, and
+`addLink(spanContext)`.
+
+The sampler sees the registry kind and all supplied attributes at start.
+Required and sampling-relevant fields are start-only. A span with other
+fields exposes `setAttributes` for those fields. Imported enums accept
+matching literal values, including upstream constants. Each refinement has
+its own starter and enforces its additional requirements.
+
+The name comes from the first usable `name.templates` entry in registry
+order. Missing or empty values and the enum value `_OTHER` skip a template.
+The example records `run queued`. Without a matching template the name
+defaults to the base span type. The generator treats `name.note` as prose.
+Use the span context to correlate named log events.
 
 ### Metrics
 
@@ -193,13 +240,13 @@ Set parameters with `--param key=value` or with `--params {file}`.
 
 | Parameter                      | Default             | Purpose                                                                                     |
 | ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------- |
-| `instrumentation_name`         | `generated-semconv` | Instrumentation scope name passed to `getMeter`. Must be a nonempty string.                 |
+| `instrumentation_name`         | `generated-semconv` | Scope name for meters and tracers. Must be a nonempty string.                               |
 | `instrumentation_version`      | `""`                | Instrumentation scope version. An empty value passes no version.                            |
 | `header_source`                | `""`                | Names what the code was generated from, in a `// Source:` header line. Omitted when empty.  |
 | `regenerate_command`           | `""`                | The command that refreshes the code, in a `// Regenerate:` header line. Omitted when empty. |
 | `vendor_prefixes`              | `[]`                | Leading name segments that are a vendor and not a namespace.                                |
-| `exclude_deprecated`           | `false`             | Leaves out deprecated attributes and metrics.                                               |
-| `stable_only`                  | `false`             | Renders only stable attributes and metrics.                                                 |
+| `exclude_deprecated`           | `false`             | Leaves out deprecated attributes, metrics, and spans.                                       |
+| `stable_only`                  | `false`             | Renders only stable attributes, metrics, and spans.                                         |
 | `histogram_boundaries_by_unit` | boundaries for `s`  | Maps a unit to default boundaries for histograms without the aggregation annotation.        |
 
 The default boundaries for `s` are the ones the OpenTelemetry semantic
@@ -216,12 +263,13 @@ code that does not compile. The failures are:
   value of the wrong type
 - a registry schema URL that does not name a version
 - an unsupported attribute type or instrument, or an unusable `metric_value_type`
-- two attributes or metrics that render to one name, one object field, or one
+- two attributes, metrics, or spans that render to one name, one object field, or one
   identifier, and a name that clashes with a generated name such as `Meter`
 - an attribute key that is `__proto__` or a field of `Object.prototype`
 - an enum with colliding members, members that cannot be identifiers, mixed
   value types, or no members left after filtering
 - a required attribute that filtering removed
+- a span name template that refers to an undeclared attribute
 - an invalid aggregation annotation, or a refinement whose value type or
   aggregation differs from its base
 
@@ -235,6 +283,7 @@ weaver:test:update` regenerates the expected files.
 `buildscripts/typescript/` in a temporary directory. It type-checks every
 expected module with strict compiler options, including the `@ts-expect-error`
 lines that prove the types reject wrong input. It then runs each
-`consumer.test.ts` with `node --test` against an in-memory metric reader, so the
+`consumer.test.ts` with `node --test` with an in-memory metric reader or span exporter. The
 tests assert the names, units, scope, schema URL, attributes, boundaries, and
-observable callbacks that the SDK exports.
+observable callbacks that the SDK exports. Span tests also check sampling, parent
+context, links, status, and naming.
