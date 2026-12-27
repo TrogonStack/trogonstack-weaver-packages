@@ -1,0 +1,1 @@
+failed: "spans have colliding TypeScript identifiers"

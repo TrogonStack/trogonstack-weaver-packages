@@ -81,16 +81,18 @@ the checkout.
 
 For the TypeScript package, `mise run weaver:test:typescript` type-checks every
 expected module and runs each case's `consumer.test.ts` against the pinned
-OpenTelemetry JavaScript API and SDK. Consumers import `./metrics.ts`, may use
-`@ts-expect-error` assertions to verify rejected API calls, and read recorded
-metrics through `createRecorder` in `buildscripts/typescript/support.ts`.
+OpenTelemetry JavaScript API and SDK. Consumers import `./metrics.ts` or
+`./spans.ts` and use `@ts-expect-error` to verify rejected calls. Read metrics
+through `createRecorder` in `buildscripts/typescript/support.ts` and spans
+through `InMemorySpanExporter` from `@opentelemetry/sdk-trace`.
 Dependencies are locked in `buildscripts/typescript/` and installed in a
 disposable directory outside the checkout.
 
 For the Effect TypeScript package, `mise run weaver:test:typescript_effect`
 type-checks every expected module and runs each case's `consumer.test.ts`
-against the pinned Effect dependency. Consumers import `./metrics.ts` and may
-use `@ts-expect-error` assertions to verify rejected API calls. Dependencies
+against the pinned Effect dependency. Consumers import `./metrics.ts` or
+`./spans.ts` and use `@ts-expect-error` to verify rejected calls. Capture spans
+with a test tracer supplied through `Effect.withTracer`. Dependencies
 are locked in `buildscripts/typescript_effect/` and installed in a disposable
 directory outside the checkout.
 

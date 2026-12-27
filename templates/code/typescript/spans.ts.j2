@@ -1,0 +1,110 @@
+{% import "macros.j2" as m %}
+{% import "span_names.j2" as names %}
+{% macro fields(items, late) -%}
+{% for attr in items %}
+  {{ m.doc(attr.brief, none, none, attr.deprecation, 2) }}readonly {{ attr.field }}{{ "?" if late or not attr.required }}: {{ attr.ts_type }}{{ " | undefined" if late or not attr.required }};
+{% endfor %}
+{%- endmacro %}
+{% macro encode(items, late) -%}
+const values: api.Attributes = {};
+{% for attr in items %}
+{% if late or not attr.required %}
+if (attributes.{{ attr.field }} !== undefined) {
+  values[{{ attr.key | tojson }}] = {{ m.attribute_value(attr) }};
+}
+{% else %}
+values[{{ attr.key | tojson }}] = {{ m.attribute_value(attr) }};
+{% endif %}
+{% endfor %}
+{%- endmacro %}
+{{ m.header() }}
+import * as api from "@opentelemetry/api";
+{% if ctx.uses_attribute_types %}
+import type * as attributes from "./attributes.ts";
+{% endif %}
+import { SCHEMA_URL } from "./schema.ts";
+
+declare const registryTracer: unique symbol;
+
+export type Tracer = api.Tracer & { readonly [registryTracer]: true };
+
+export function getTracer(provider: api.TracerProvider): Tracer {
+  return provider.getTracer({{ params.instrumentation_name | tojson }}, {{ (params.instrumentation_version | tojson) if params.instrumentation_version else "undefined" }}, { schemaUrl: SCHEMA_URL }) as Tracer;
+}
+
+function spanHandle(span: api.Span, parent: api.Context) {
+  return {
+    context: api.trace.setSpan(parent, span),
+    spanContext: () => span.spanContext(),
+    isRecording: () => span.isRecording(),
+    addLink(context: api.SpanContext): void {
+      span.addLink({ context });
+    },
+    setStatus(status: api.SpanStatus): void {
+      span.setStatus(status);
+    },
+    end(endTime?: api.TimeInput): void {
+      span.end(endTime);
+    },
+  } as const;
+}
+{% for span in ctx.spans %}
+{% set type = span.type_name ~ "Span" %}
+{% if span.late %}
+{% set late_fields = span.late | map(attribute="field") | list %}
+
+export type {{ type }}LateAttributes = {
+{{ fields(span.late, true) -}}
+{% for attr in span.attributes %}
+{% if attr.field not in late_fields %}
+  readonly {{ attr.field }}?: never;
+{% endif %}
+{% endfor %}
+};
+
+export type {{ type }} = ReturnType<typeof spanHandle> & {
+  readonly setAttributes: (attributes: {{ type }}LateAttributes) => void;
+};
+{% else %}
+
+export type {{ type }} = ReturnType<typeof spanHandle>;
+{% endif %}
+{% for starter in span.starters %}
+{% set fn = type ~ starter.suffix %}
+{% if starter.attributes %}
+
+export type {{ fn }}Attributes = {
+{{ fields(starter.attributes, false) -}}
+};
+{% endif %}
+
+{{ m.doc(span.brief, span.note, none, span.deprecation, 0) }}export function start{{ fn }}(
+  tracer: Tracer,
+{% if starter.attributes %}
+  attributes: {{ fn }}Attributes{{ " = {}" if not starter.has_required }},
+{% endif %}
+  parent: api.Context = api.context.active(),
+): {{ type }} {
+{% if starter.attributes %}
+  {{ encode(starter.attributes, false) | indent(2) }}
+{% endif %}
+  const span = tracer.startSpan({{ names.expression(starter) }}, {
+    kind: api.SpanKind.{{ span.kind | upper }},
+{% if starter.attributes %}
+    attributes: values,
+{% endif %}
+  }, parent);
+{% if span.late %}
+  return {
+    ...spanHandle(span, parent),
+    setAttributes(attributes): void {
+      {{ encode(span.late, true) | indent(6) }}
+      span.setAttributes(values);
+    },
+  };
+{% else %}
+  return spanHandle(span, parent);
+{% endif %}
+}
+{% endfor %}
+{% endfor %}

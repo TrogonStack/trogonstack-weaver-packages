@@ -1,0 +1,79 @@
+{% import "span_names.j2" as names %}
+{% macro values(fields) -%}
+const values: Record<string, unknown> = {};
+{% for attr in fields %}
+{% if not attr.required %}
+if (attributes.{{ attr.field }} !== undefined) {
+{% endif %}
+{{ "  " if not attr.required }}values[{{ attr.key | tojson }}] = {{ "[..." if attr.array }}attributes.{{ attr.field }}{{ "]" if attr.array }};
+{% if not attr.required %}
+}
+{% endif %}
+{% endfor %}
+{%- endmacro %}
+// Generated from a semantic convention registry. Do not edit.
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+
+// Effect passes annotations to the tracer before applying span attributes.
+export const SpanStart = Context.Reference<{
+  readonly attributes: Readonly<Record<string, unknown>>;
+  readonly lateKeys: readonly string[];
+} | undefined>("trogonstack/weaver/SpanStart", { defaultValue: () => undefined });
+{% if ctx.spans | selectattr("late") | list %}
+
+function annotateCurrentSpan(values: Record<string, unknown>) {
+  return Effect.match(Effect.currentSpan, {
+    onFailure: () => undefined,
+    onSuccess: (span) => {
+      const start = Context.get(span.annotations, SpanStart);
+      for (const [key, value] of Object.entries(values)) {
+        if (!start || start.lateKeys.includes(key)) span.attribute(key, value);
+      }
+    },
+  });
+}
+{% endif %}
+{% for span in ctx.spans %}
+{% set type = span.type_name ~ "Span" %}
+{% for starter in span.starters %}
+{% set fn = type ~ starter.suffix %}
+{% if starter.attributes %}
+
+export type {{ fn }}Attributes = {
+{% for attr in starter.attributes %}
+  readonly {{ attr.field }}{{ "?" if not attr.required }}: {{ attr.ts_type }}{{ " | undefined" if not attr.required }};
+{% endfor %}
+};
+{% endif %}
+
+export function with{{ fn }}({% if starter.attributes %}attributes: {{ fn }}Attributes{{ " = {}" if not starter.has_required }}{% endif %}) {
+{% if starter.attributes %}
+  {{ values(starter.attributes) | indent(2) }}
+{% endif %}
+  return Effect.withSpan<[]>({{ names.expression(starter) }}, {
+    kind: {{ span.kind | tojson }},
+    annotations: Context.make(SpanStart, {
+      attributes: {{ "values" if starter.attributes else "{}" }},
+      lateKeys: [{% for attr in span.late %}{{ attr.key | tojson }}{{ ", " if not loop.last }}{% endfor %}],
+    }),
+{% if starter.attributes %}
+    attributes: values,
+{% endif %}
+  });
+}
+{% endfor %}
+{% if span.late %}
+
+export type {{ type }}LateAttributes = {
+{% for attr in span.attributes %}
+  readonly {{ attr.field }}?: {{ attr.ts_type ~ " | undefined" if attr in span.late else "never" }};
+{% endfor %}
+};
+
+export function annotate{{ type }}(attributes: {{ type }}LateAttributes) {
+  {{ values(span.late) | indent(2) }}
+  return annotateCurrentSpan(values);
+}
+{% endif %}
+{% endfor %}

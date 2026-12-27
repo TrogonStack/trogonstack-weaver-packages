@@ -119,3 +119,84 @@ templates:
          | group_by(.symbol) | map(select(length > 1))) as $collisions
       | if ($collisions | length) > 0 then error("metrics render to colliding TypeScript identifiers: \($collisions | map(map(.name) | join(" and ")) | join("; "))") else . end
       | {metrics: $metrics, enums: ($enums | sort_by(.name))}
+
+  - template: spans.ts.j2
+    application_mode: each
+    file_name: spans.ts
+    filter: |-
+      def kept($o): stability_filter($o) | code_generation_exclude_filter($o) | deprecated_filter($o);
+      def pascal: gsub("[._]"; " ") | split(" ") | map(.[0:1] |= ascii_upcase) | join("");
+      def valid: test("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)*$");
+      def value_type($o):
+        .key as $key
+        | if (.type | type) == "object" then
+            (.type.members | kept($o)) as $members
+            | if ($members | length) == 0 then error("span attribute \($key) has no supported enum members")
+              elif ($members | all(.value | type == "string")) or ($members | all(.value | type == "boolean")) or ($members | all(.value | type == "number"))
+              then ($members | map(.value | tojson) | join(" | "))
+              else error("span attribute \($key) has mixed enum values") end
+          else .type as $t
+            | {"string": "string", "int": "number", "double": "number", "boolean": "boolean",
+               "string[]": "readonly string[]", "int[]": "readonly number[]",
+               "double[]": "readonly number[]", "boolean[]": "readonly boolean[]"}[$t]
+              // error("unsupported span attribute \($key) of type \($t)")
+          end;
+      def field($namespace; $o):
+        .key as $key
+        | (.key | split(".") | if length > 1 and .[0] == $namespace then .[1:] else . end
+           | join(".") | pascal | .[0:1] |= ascii_downcase) as $field
+        | if ($key | valid | not) or ($field | test("^[A-Za-z][A-Za-z0-9]*$") | not)
+          then error("span attribute \($key) cannot become a TypeScript field")
+          elif (["constructor", "toString", "toLocaleString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable"] | any(. == $field))
+          then error("span attribute \($key) shadows Object.prototype")
+          else . + {field: $field, required: (.requirement_level == "required"), ts_type: value_type($o),
+                    array: (.type | type == "string" and endswith("[]"))} end;
+      def starters($declared):
+        .id as $id | .attributes as $attrs
+        | (.name.templates // []) as $patterns
+        | .annotations.code_generation.name_templates as $ids
+        | if ($patterns | length) == 0 and $ids == null then
+            [{suffix: "", parts: [{text: .type}], attributes: $attrs}]
+          elif ($ids | type) != "object" or ($patterns | length) == 0 then
+            error("span \($id) requires annotations.code_generation.name_templates mapping each template ID to its exact pattern")
+          elif ($ids | keys | any(test("^[a-z][a-z0-9]*(_[a-z0-9]+)*$") | not)) then
+            error("span \($id) requires lower snake case template IDs")
+          elif ($ids | to_entries | map(.value) | sort) != ($patterns | map(.pattern) | sort)
+            or ($patterns | group_by(.pattern) | any(length > 1)) then
+            error("span \($id) requires exactly one ID for every name template and no unknown patterns")
+          elif ($ids | keys | group_by(pascal) | any(length > 1)) then
+            error("span \($id) has colliding TypeScript template IDs")
+          else
+            ($ids | to_entries | map({key: .value, value: (.key | pascal)}) | from_entries) as $suffixes
+            | [$patterns[] | .attributes as $keys
+               | if ($keys - $declared | length) > 0 then error("span \($id) names an undeclared attribute")
+                 elif ($keys - ($attrs | map(.key)) | length) > 0 then empty
+                 else {suffix: $suffixes[.pattern],
+                       parts: [.parts[] | if .type == "attribute" then .attribute as $key | $attrs[] | select(.key == $key)
+                                         else {text: .value} end],
+                       attributes: ($attrs | map(.key as $key | .required = (.required or ($keys | any(. == $key)))))}
+                 end]
+            | if length == 0 then error("span \($id) has no usable name templates after filtering") else . end
+          end
+        | map(.has_required = (.attributes | any(.required)));
+      {v2: true, exclude_deprecated: $exclude_deprecated, stable_only: $stable_only} as $opts
+      | (.registry.spans // [] | kept($opts) | map(. + {id: .type})) as $base
+      | ($base + (.refinements.spans // [] | kept($opts) | map(select(.id != .type and (.type as $t | $base | any(.type == $t))))))
+      | map(.id as $id
+          | if (.id | valid | not) then error("span \($id) cannot become a TypeScript identifier") else . end
+          | .type_name = (.id | pascal)
+          | (.type | split(".") | first) as $ns
+          | (.attributes // []) as $declared
+          | .attributes = ($declared | kept($opts) | sort_by(.key) | map(field($ns; $opts)))
+          | if (($declared | map(select(.requirement_level == "required") | .key)) - (.attributes | map(.key)) | length) > 0
+            then error("span \($id) loses required attributes through filtering")
+            elif (.attributes | group_by(.field) | any(length > 1))
+            then error("span \($id) has colliding attribute fields") else . end
+          | .late = (.attributes | map(select(.required == false and .sampling_relevant != true)))
+          | .starters = starters($declared | map(.key)))
+      | if (group_by(.type_name) | any(length > 1)) then error("spans have colliding TypeScript identifiers")
+        elif ([.[] | (.type_name + "Span") as $name
+               | (if (.late | length) > 0 then $name + "Late" else empty end),
+                 (.starters[] | $name + .suffix)] | group_by(.) | any(length > 1))
+        then error("span templates have colliding TypeScript identifiers")
+        elif length == 0 then [] else [{spans: sort_by(.id)}] end

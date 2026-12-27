@@ -1,0 +1,3 @@
+{% macro expression(starter) -%}
+{% for part in starter.parts %}{% if part.field %}String(attributes.{{ part.field }}){% else %}{{ part.text | tojson }}{% endif %}{{ " + " if not loop.last }}{% endfor %}
+{%- endmacro %}
