@@ -50,12 +50,6 @@ function spanHandle(span: api.Span, parent: api.Context) {
 }
 {% for span in ctx.spans %}
 {% set type = span.type_name ~ "Span" %}
-{% if span.attributes %}
-
-export type {{ type }}Attributes = {
-{{ fields(span.attributes, false) -}}
-};
-{% endif %}
 {% if span.late %}
 {% set late_fields = span.late | map(attribute="field") | list %}
 
@@ -75,20 +69,28 @@ export type {{ type }} = ReturnType<typeof spanHandle> & {
 
 export type {{ type }} = ReturnType<typeof spanHandle>;
 {% endif %}
-{{ names.declaration(span) }}
-{{ m.doc(span.brief, span.note, none, span.deprecation, 0) }}export function start{{ type }}(
+{% for starter in span.starters %}
+{% set fn = type ~ starter.suffix %}
+{% if starter.attributes %}
+
+export type {{ fn }}Attributes = {
+{{ fields(starter.attributes, false) -}}
+};
+{% endif %}
+
+{{ m.doc(span.brief, span.note, none, span.deprecation, 0) }}export function start{{ fn }}(
   tracer: Tracer,
-{% if span.attributes %}
-  attributes: {{ type }}Attributes{{ " = {}" if not span.has_required }},
+{% if starter.attributes %}
+  attributes: {{ fn }}Attributes{{ " = {}" if not starter.has_required }},
 {% endif %}
   parent: api.Context = api.context.active(),
 ): {{ type }} {
-{% if span.attributes %}
-  {{ encode(span.attributes, false) | indent(2) }}
+{% if starter.attributes %}
+  {{ encode(starter.attributes, false) | indent(2) }}
 {% endif %}
-  const span = tracer.startSpan({{ names.expression(span) }}, {
+  const span = tracer.startSpan({{ names.expression(starter) }}, {
     kind: api.SpanKind.{{ span.kind | upper }},
-{% if span.attributes %}
+{% if starter.attributes %}
     attributes: values,
 {% endif %}
   }, parent);
@@ -104,4 +106,5 @@ export type {{ type }} = ReturnType<typeof spanHandle>;
   return spanHandle(span, parent);
 {% endif %}
 }
+{% endfor %}
 {% endfor %}

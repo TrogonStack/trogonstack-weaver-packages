@@ -29,14 +29,14 @@ function spanHandle(span: api.Span, parent: api.Context) {
   } as const;
 }
 
+export type MyappNameApostropheSpan = ReturnType<typeof spanHandle>;
+
 export type MyappNameApostropheSpanAttributes = {
   /**
    * Port the worker listens on.
    */
   readonly workerHostPort: attributes.WorkerHostPort;
 };
-
-export type MyappNameApostropheSpan = ReturnType<typeof spanHandle>;
 
 /**
  * Synthetic escaped name.
@@ -54,6 +54,8 @@ export function startMyappNameApostropheSpan(
   }, parent);
   return spanHandle(span, parent);
 }
+
+export type MyappNameArraysSpan = ReturnType<typeof spanHandle>;
 
 export type MyappNameArraysSpanAttributes = {
   /**
@@ -73,8 +75,6 @@ export type MyappNameArraysSpanAttributes = {
    */
   readonly arrayTags: attributes.MyappArrayTags;
 };
-
-export type MyappNameArraysSpan = ReturnType<typeof spanHandle>;
 
 /**
  * A span named from array values.
@@ -96,14 +96,14 @@ export function startMyappNameArraysSpan(
   return spanHandle(span, parent);
 }
 
+export type MyappNameBackslashSpan = ReturnType<typeof spanHandle>;
+
 export type MyappNameBackslashSpanAttributes = {
   /**
    * Port the worker listens on.
    */
   readonly workerHostPort: attributes.WorkerHostPort;
 };
-
-export type MyappNameBackslashSpan = ReturnType<typeof spanHandle>;
 
 /**
  * Synthetic escaped name.
@@ -122,14 +122,14 @@ export function startMyappNameBackslashSpan(
   return spanHandle(span, parent);
 }
 
+export type MyappNameControlSpan = ReturnType<typeof spanHandle>;
+
 export type MyappNameControlSpanAttributes = {
   /**
    * Port the worker listens on.
    */
   readonly workerHostPort: attributes.WorkerHostPort;
 };
-
-export type MyappNameControlSpan = ReturnType<typeof spanHandle>;
 
 /**
  * Synthetic escaped name.
@@ -148,14 +148,14 @@ export function startMyappNameControlSpan(
   return spanHandle(span, parent);
 }
 
+export type MyappNameFloatSpan = ReturnType<typeof spanHandle>;
+
 export type MyappNameFloatSpanAttributes = {
   /**
    * Synthetic naming value.
    */
   readonly numberValue: attributes.MyappNumberValue;
 };
-
-export type MyappNameFloatSpan = ReturnType<typeof spanHandle>;
 
 /**
  * A span named from a floating point value.
@@ -189,14 +189,14 @@ export function startMyappNameStaticSpan(
   return spanHandle(span, parent);
 }
 
+export type MyappNameUnicodeSpan = ReturnType<typeof spanHandle>;
+
 export type MyappNameUnicodeSpanAttributes = {
   /**
    * Port the worker listens on.
    */
   readonly workerHostPort: attributes.WorkerHostPort;
 };
-
-export type MyappNameUnicodeSpan = ReturnType<typeof spanHandle>;
 
 /**
  * Synthetic escaped name.
@@ -232,6 +232,24 @@ export function startMyappQueueDrainSpan(
   return spanHandle(span, parent);
 }
 
+export type MyappTaskDispatchSpanLateAttributes = {
+  /**
+   * Name of the queue the task came from.
+   */
+  readonly queueName?: attributes.MyappQueueName | undefined;
+  /**
+   * Number of the attempt, starting at one.
+   */
+  readonly taskAttempt?: attributes.MyappTaskAttempt | undefined;
+  readonly taskId?: never;
+  readonly workerHostName?: never;
+  readonly workerHostPort?: never;
+};
+
+export type MyappTaskDispatchSpan = ReturnType<typeof spanHandle> & {
+  setAttributes(attributes: MyappTaskDispatchSpanLateAttributes): void;
+};
+
 export type MyappTaskDispatchSpanAttributes = {
   /**
    * Name of the queue the task came from.
@@ -253,24 +271,6 @@ export type MyappTaskDispatchSpanAttributes = {
    * Port the worker listens on.
    */
   readonly workerHostPort: attributes.WorkerHostPort;
-};
-
-export type MyappTaskDispatchSpanLateAttributes = {
-  /**
-   * Name of the queue the task came from.
-   */
-  readonly queueName?: attributes.MyappQueueName | undefined;
-  /**
-   * Number of the attempt, starting at one.
-   */
-  readonly taskAttempt?: attributes.MyappTaskAttempt | undefined;
-  readonly taskId?: never;
-  readonly workerHostName?: never;
-  readonly workerHostPort?: never;
-};
-
-export type MyappTaskDispatchSpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: MyappTaskDispatchSpanLateAttributes): void;
 };
 
 /**
@@ -314,17 +314,6 @@ export function startMyappTaskDispatchSpan(
   };
 }
 
-export type MyappTaskRunSpanAttributes = {
-  /**
-   * Unique identifier of the task.
-   */
-  readonly taskId?: attributes.MyappTaskId | undefined;
-  /**
-   * Current state of the task.
-   */
-  readonly taskState: attributes.MyappTaskState;
-};
-
 export type MyappTaskRunSpanLateAttributes = {
   /**
    * Unique identifier of the task.
@@ -335,6 +324,17 @@ export type MyappTaskRunSpanLateAttributes = {
 
 export type MyappTaskRunSpan = ReturnType<typeof spanHandle> & {
   setAttributes(attributes: MyappTaskRunSpanLateAttributes): void;
+};
+
+export type MyappTaskRunSpanAttributes = {
+  /**
+   * Unique identifier of the task.
+   */
+  readonly taskId?: attributes.MyappTaskId | undefined;
+  /**
+   * Current state of the task.
+   */
+  readonly taskState: attributes.MyappTaskState;
 };
 
 /**
@@ -366,6 +366,21 @@ export function startMyappTaskRunSpan(
   };
 }
 
+export type WorkerTaskDispatchSpanLateAttributes = {
+  /**
+   * Name of the queue the task came from.
+   */
+  readonly queueName?: attributes.MyappQueueName | undefined;
+  readonly taskAttempt?: never;
+  readonly taskId?: never;
+  readonly workerHostName?: never;
+  readonly workerHostPort?: never;
+};
+
+export type WorkerTaskDispatchSpan = ReturnType<typeof spanHandle> & {
+  setAttributes(attributes: WorkerTaskDispatchSpanLateAttributes): void;
+};
+
 export type WorkerTaskDispatchSpanAttributes = {
   /**
    * Name of the queue the task came from.
@@ -387,21 +402,6 @@ export type WorkerTaskDispatchSpanAttributes = {
    * Port the worker listens on.
    */
   readonly workerHostPort: attributes.WorkerHostPort;
-};
-
-export type WorkerTaskDispatchSpanLateAttributes = {
-  /**
-   * Name of the queue the task came from.
-   */
-  readonly queueName?: attributes.MyappQueueName | undefined;
-  readonly taskAttempt?: never;
-  readonly taskId?: never;
-  readonly workerHostName?: never;
-  readonly workerHostPort?: never;
-};
-
-export type WorkerTaskDispatchSpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: WorkerTaskDispatchSpanLateAttributes): void;
 };
 
 /**

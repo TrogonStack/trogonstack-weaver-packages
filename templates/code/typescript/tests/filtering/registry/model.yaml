@@ -64,6 +64,11 @@ spans:
       templates:
         - "enqueue {sample.optional}"
         - "enqueue {sample.state}"
+    annotations:
+      code_generation:
+        name_templates:
+          by_optional: "enqueue {sample.optional}"
+          by_state: "enqueue {sample.state}"
     attributes:
       - ref: sample.optional
       - ref: sample.state

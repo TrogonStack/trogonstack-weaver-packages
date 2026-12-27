@@ -11,10 +11,11 @@ import { WorkerTaskState } from "./attributes.ts";
 import {
   getTracer,
   startWorkerIdleSpan,
-  startWorkerTaskRunSpan,
-  startWorkerTaskRetrySpan,
+  startWorkerTaskRunSpanByState,
+  startWorkerTaskRetrySpanByState,
+  startWorkerTaskRetrySpanFallback,
   type Tracer,
-  type WorkerTaskRunSpanAttributes,
+  type WorkerTaskRunSpanByStateAttributes,
 } from "./spans.ts";
 
 test("the sampler sees the derived name and wire attributes before late updates", async () => {
@@ -35,7 +36,7 @@ test("the sampler sees the derived name and wire attributes before late updates"
     const key = api.createContextKey("request");
     const parent = startWorkerIdleSpan(tracer, api.ROOT_CONTEXT.setValue(key, "root"));
     const tags = ["priority"];
-    const span = startWorkerTaskRunSpan(tracer, {
+    const span = startWorkerTaskRunSpanByState(tracer, {
       taskState: WorkerTaskState.Queued,
       taskId: "task-1",
       taskAttempt: 0,
@@ -86,39 +87,40 @@ test("the sampler sees the derived name and wire attributes before late updates"
   }
 });
 
-test("a refinement retains the base name fallback and its stricter fields", async () => {
+test("the refinement uses the explicit fallback even when the state can name the span", async () => {
   const exporter = new InMemorySpanExporter();
   const provider = new TracerProvider({
     spanProcessors: [new SimpleSpanProcessor({ exporter })],
   });
   try {
-    const span = startWorkerTaskRetrySpan(getTracer(provider), {
-      taskState: WorkerTaskState.Other,
-      taskAttempt: 2,
-    });
-    span.end();
+    const tracer = getTracer(provider);
+    for (const taskState of [WorkerTaskState.Other, WorkerTaskState.Queued]) {
+      startWorkerTaskRetrySpanFallback(tracer, { taskState, taskAttempt: 2 }).end();
+    }
     await provider.forceFlush();
-    const [retry] = exporter.getFinishedSpans();
-    assert.equal(retry.name, "run");
-    assert.equal(retry.attributes["worker.task.attempt"], 2);
-    assert.equal(retry.attributes["worker.task.state"], "_OTHER");
+    const retries = exporter.getFinishedSpans();
+    assert.deepEqual(retries.map((retry) => retry.name), ["run", "run"]);
+    assert.deepEqual(retries.map((retry) => retry.attributes["worker.task.state"]), ["_OTHER", "queued"]);
+    for (const retry of retries) assert.equal(retry.attributes["worker.task.attempt"], 2);
   } finally {
     await provider.shutdown();
   }
 });
 
-function invalidConsumers(tracer: Tracer, raw: api.Tracer, initial: WorkerTaskRunSpanAttributes) {
+function invalidConsumers(tracer: Tracer, raw: api.Tracer, initial: WorkerTaskRunSpanByStateAttributes) {
   // @ts-expect-error The refinement requires the attempt at start.
-  startWorkerTaskRetrySpan(tracer, { taskState: "queued" });
+  startWorkerTaskRetrySpanByState(tracer, { taskState: "queued" });
+  // @ts-expect-error Choosing the fallback does not relax the refinement.
+  startWorkerTaskRetrySpanFallback(tracer, { taskState: "queued" });
   // @ts-expect-error The tracer must carry the generated scope.
   startWorkerIdleSpan(raw);
   // @ts-expect-error This span has no late attributes.
   startWorkerIdleSpan(tracer).setAttributes({});
   // @ts-expect-error The required task state must be present before sampling.
-  startWorkerTaskRunSpan(tracer, {});
+  startWorkerTaskRunSpanByState(tracer, {});
   // @ts-expect-error Only registry enum values are accepted.
-  startWorkerTaskRunSpan(tracer, { taskState: "unknown" });
-  const span = startWorkerTaskRunSpan(tracer, initial);
+  startWorkerTaskRunSpanByState(tracer, { taskState: "unknown" });
+  const span = startWorkerTaskRunSpanByState(tracer, initial);
   // @ts-expect-error Required fields cannot be passed again in an update.
   span.setAttributes(initial);
   // @ts-expect-error Sampling-relevant fields can only be supplied at start.

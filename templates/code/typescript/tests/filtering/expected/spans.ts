@@ -29,13 +29,6 @@ function spanHandle(span: api.Span, parent: api.Context) {
   } as const;
 }
 
-export type SampleWorkSpanAttributes = {
-  /**
-   * State.
-   */
-  readonly state?: attributes.SampleState | undefined;
-};
-
 export type SampleWorkSpanLateAttributes = {
   /**
    * State.
@@ -47,28 +40,24 @@ export type SampleWorkSpan = ReturnType<typeof spanHandle> & {
   setAttributes(attributes: SampleWorkSpanLateAttributes): void;
 };
 
-function nameSampleWorkSpan(attributes: SampleWorkSpanAttributes): string {
-  if (
-    attributes.state !== undefined && String(attributes.state) !== "" && String(attributes.state) !== "_OTHER"
-  ) {
-    return "enqueue " + String(attributes.state);
-  }
-  return "sample.work";
-}
+export type SampleWorkSpanByStateAttributes = {
+  /**
+   * State.
+   */
+  readonly state: attributes.SampleState;
+};
 
 /**
  * Enqueue work.
  */
-export function startSampleWorkSpan(
+export function startSampleWorkSpanByState(
   tracer: Tracer,
-  attributes: SampleWorkSpanAttributes = {},
+  attributes: SampleWorkSpanByStateAttributes,
   parent: api.Context = api.context.active(),
 ): SampleWorkSpan {
   const values: api.Attributes = {};
-  if (attributes.state !== undefined) {
-    values["sample.state"] = attributes.state;
-  }
-  const span = tracer.startSpan(nameSampleWorkSpan(attributes), {
+  values["sample.state"] = attributes.state;
+  const span = tracer.startSpan("enqueue " + String(attributes.state), {
     kind: api.SpanKind.PRODUCER,
     attributes: values,
   }, parent);

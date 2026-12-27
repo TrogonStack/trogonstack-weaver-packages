@@ -7,7 +7,7 @@ export function withWorkerIdleSpan() {
   });
 }
 
-export type WorkerTaskRetrySpanAttributes = {
+export type WorkerTaskRetrySpanByStateAttributes = {
   readonly remoteStatus?: "ready" | "done" | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly taskAttempt: number;
@@ -15,16 +15,7 @@ export type WorkerTaskRetrySpanAttributes = {
   readonly taskState: "queued" | "done" | "_OTHER";
 };
 
-function nameWorkerTaskRetrySpan(attributes: WorkerTaskRetrySpanAttributes): string {
-  if (
-    attributes.taskState !== undefined && String(attributes.taskState) !== "" && String(attributes.taskState) !== "_OTHER"
-  ) {
-    return "run " + String(attributes.taskState);
-  }
-  return "run";
-}
-
-export function withWorkerTaskRetrySpan(attributes: WorkerTaskRetrySpanAttributes) {
+export function withWorkerTaskRetrySpanByState(attributes: WorkerTaskRetrySpanByStateAttributes) {
   const values: Record<string, unknown> = {};
   if (attributes.remoteStatus !== undefined) {
     values["remote.status"] = attributes.remoteStatus;
@@ -37,7 +28,34 @@ export function withWorkerTaskRetrySpan(attributes: WorkerTaskRetrySpanAttribute
     values["worker.task.id"] = attributes.taskId;
   }
   values["worker.task.state"] = attributes.taskState;
-  return Effect.withSpan<[]>(nameWorkerTaskRetrySpan(attributes), {
+  return Effect.withSpan<[]>("run " + String(attributes.taskState), {
+    kind: "client",
+    attributes: values,
+  });
+}
+
+export type WorkerTaskRetrySpanFallbackAttributes = {
+  readonly remoteStatus?: "ready" | "done" | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly taskAttempt: number;
+  readonly taskId?: string | undefined;
+  readonly taskState: "queued" | "done" | "_OTHER";
+};
+
+export function withWorkerTaskRetrySpanFallback(attributes: WorkerTaskRetrySpanFallbackAttributes) {
+  const values: Record<string, unknown> = {};
+  if (attributes.remoteStatus !== undefined) {
+    values["remote.status"] = attributes.remoteStatus;
+  }
+  if (attributes.tags !== undefined) {
+    values["worker.tags"] = [...attributes.tags];
+  }
+  values["worker.task.attempt"] = attributes.taskAttempt;
+  if (attributes.taskId !== undefined) {
+    values["worker.task.id"] = attributes.taskId;
+  }
+  values["worker.task.state"] = attributes.taskState;
+  return Effect.withSpan<[]>("run", {
     kind: "client",
     attributes: values,
   });
@@ -62,7 +80,7 @@ export function annotateWorkerTaskRetrySpan(attributes: WorkerTaskRetrySpanLateA
   return Effect.annotateCurrentSpan(values);
 }
 
-export type WorkerTaskRunSpanAttributes = {
+export type WorkerTaskRunSpanByStateAttributes = {
   readonly remoteStatus?: "ready" | "done" | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly taskAttempt?: number | undefined;
@@ -70,16 +88,7 @@ export type WorkerTaskRunSpanAttributes = {
   readonly taskState: "queued" | "done" | "_OTHER";
 };
 
-function nameWorkerTaskRunSpan(attributes: WorkerTaskRunSpanAttributes): string {
-  if (
-    attributes.taskState !== undefined && String(attributes.taskState) !== "" && String(attributes.taskState) !== "_OTHER"
-  ) {
-    return "run " + String(attributes.taskState);
-  }
-  return "run";
-}
-
-export function withWorkerTaskRunSpan(attributes: WorkerTaskRunSpanAttributes) {
+export function withWorkerTaskRunSpanByState(attributes: WorkerTaskRunSpanByStateAttributes) {
   const values: Record<string, unknown> = {};
   if (attributes.remoteStatus !== undefined) {
     values["remote.status"] = attributes.remoteStatus;
@@ -94,7 +103,36 @@ export function withWorkerTaskRunSpan(attributes: WorkerTaskRunSpanAttributes) {
     values["worker.task.id"] = attributes.taskId;
   }
   values["worker.task.state"] = attributes.taskState;
-  return Effect.withSpan<[]>(nameWorkerTaskRunSpan(attributes), {
+  return Effect.withSpan<[]>("run " + String(attributes.taskState), {
+    kind: "client",
+    attributes: values,
+  });
+}
+
+export type WorkerTaskRunSpanFallbackAttributes = {
+  readonly remoteStatus?: "ready" | "done" | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly taskAttempt?: number | undefined;
+  readonly taskId?: string | undefined;
+  readonly taskState: "queued" | "done" | "_OTHER";
+};
+
+export function withWorkerTaskRunSpanFallback(attributes: WorkerTaskRunSpanFallbackAttributes) {
+  const values: Record<string, unknown> = {};
+  if (attributes.remoteStatus !== undefined) {
+    values["remote.status"] = attributes.remoteStatus;
+  }
+  if (attributes.tags !== undefined) {
+    values["worker.tags"] = [...attributes.tags];
+  }
+  if (attributes.taskAttempt !== undefined) {
+    values["worker.task.attempt"] = attributes.taskAttempt;
+  }
+  if (attributes.taskId !== undefined) {
+    values["worker.task.id"] = attributes.taskId;
+  }
+  values["worker.task.state"] = attributes.taskState;
+  return Effect.withSpan<[]>("run", {
     kind: "client",
     attributes: values,
   });

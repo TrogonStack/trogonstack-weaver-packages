@@ -1,0 +1,1 @@
+failed: "span myapp.task.run requires exactly one ID for every name template and no unknown patterns"

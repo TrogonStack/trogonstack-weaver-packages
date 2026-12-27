@@ -44,7 +44,25 @@ export function startWorkerIdleSpan(
   return spanHandle(span, parent);
 }
 
-export type WorkerTaskRetrySpanAttributes = {
+export type WorkerTaskRetrySpanLateAttributes = {
+  /**
+   * Remote status.
+   */
+  readonly remoteStatus?: "ready" | "done" | undefined;
+  /**
+   * Task labels.
+   */
+  readonly tags?: attributes.WorkerTags | undefined;
+  readonly taskAttempt?: never;
+  readonly taskId?: never;
+  readonly taskState?: never;
+};
+
+export type WorkerTaskRetrySpan = ReturnType<typeof spanHandle> & {
+  setAttributes(attributes: WorkerTaskRetrySpanLateAttributes): void;
+};
+
+export type WorkerTaskRetrySpanByStateAttributes = {
   /**
    * Remote status.
    */
@@ -67,39 +85,12 @@ export type WorkerTaskRetrySpanAttributes = {
   readonly taskState: attributes.WorkerTaskState;
 };
 
-export type WorkerTaskRetrySpanLateAttributes = {
-  /**
-   * Remote status.
-   */
-  readonly remoteStatus?: "ready" | "done" | undefined;
-  /**
-   * Task labels.
-   */
-  readonly tags?: attributes.WorkerTags | undefined;
-  readonly taskAttempt?: never;
-  readonly taskId?: never;
-  readonly taskState?: never;
-};
-
-export type WorkerTaskRetrySpan = ReturnType<typeof spanHandle> & {
-  setAttributes(attributes: WorkerTaskRetrySpanLateAttributes): void;
-};
-
-function nameWorkerTaskRetrySpan(attributes: WorkerTaskRetrySpanAttributes): string {
-  if (
-    attributes.taskState !== undefined && String(attributes.taskState) !== "" && String(attributes.taskState) !== "_OTHER"
-  ) {
-    return "run " + String(attributes.taskState);
-  }
-  return "run";
-}
-
 /**
  * Run a queued task.
  */
-export function startWorkerTaskRetrySpan(
+export function startWorkerTaskRetrySpanByState(
   tracer: Tracer,
-  attributes: WorkerTaskRetrySpanAttributes,
+  attributes: WorkerTaskRetrySpanByStateAttributes,
   parent: api.Context = api.context.active(),
 ): WorkerTaskRetrySpan {
   const values: api.Attributes = {};
@@ -114,7 +105,7 @@ export function startWorkerTaskRetrySpan(
     values["worker.task.id"] = attributes.taskId;
   }
   values["worker.task.state"] = attributes.taskState;
-  const span = tracer.startSpan(nameWorkerTaskRetrySpan(attributes), {
+  const span = tracer.startSpan("run " + String(attributes.taskState), {
     kind: api.SpanKind.CLIENT,
     attributes: values,
   }, parent);
@@ -133,7 +124,7 @@ export function startWorkerTaskRetrySpan(
   };
 }
 
-export type WorkerTaskRunSpanAttributes = {
+export type WorkerTaskRetrySpanFallbackAttributes = {
   /**
    * Remote status.
    */
@@ -145,7 +136,7 @@ export type WorkerTaskRunSpanAttributes = {
   /**
    * Number of attempts.
    */
-  readonly taskAttempt?: attributes.WorkerTaskAttempt | undefined;
+  readonly taskAttempt: attributes.WorkerTaskAttempt;
   /**
    * Task identifier.
    */
@@ -155,6 +146,45 @@ export type WorkerTaskRunSpanAttributes = {
    */
   readonly taskState: attributes.WorkerTaskState;
 };
+
+/**
+ * Run a queued task.
+ */
+export function startWorkerTaskRetrySpanFallback(
+  tracer: Tracer,
+  attributes: WorkerTaskRetrySpanFallbackAttributes,
+  parent: api.Context = api.context.active(),
+): WorkerTaskRetrySpan {
+  const values: api.Attributes = {};
+  if (attributes.remoteStatus !== undefined) {
+    values["remote.status"] = attributes.remoteStatus;
+  }
+  if (attributes.tags !== undefined) {
+    values["worker.tags"] = [...attributes.tags];
+  }
+  values["worker.task.attempt"] = attributes.taskAttempt;
+  if (attributes.taskId !== undefined) {
+    values["worker.task.id"] = attributes.taskId;
+  }
+  values["worker.task.state"] = attributes.taskState;
+  const span = tracer.startSpan("run", {
+    kind: api.SpanKind.CLIENT,
+    attributes: values,
+  }, parent);
+  return {
+    ...spanHandle(span, parent),
+    setAttributes(attributes): void {
+      const values: api.Attributes = {};
+      if (attributes.remoteStatus !== undefined) {
+        values["remote.status"] = attributes.remoteStatus;
+      }
+      if (attributes.tags !== undefined) {
+        values["worker.tags"] = [...attributes.tags];
+      }
+      span.setAttributes(values);
+    },
+  };
+}
 
 export type WorkerTaskRunSpanLateAttributes = {
   /**
@@ -177,21 +207,35 @@ export type WorkerTaskRunSpan = ReturnType<typeof spanHandle> & {
   setAttributes(attributes: WorkerTaskRunSpanLateAttributes): void;
 };
 
-function nameWorkerTaskRunSpan(attributes: WorkerTaskRunSpanAttributes): string {
-  if (
-    attributes.taskState !== undefined && String(attributes.taskState) !== "" && String(attributes.taskState) !== "_OTHER"
-  ) {
-    return "run " + String(attributes.taskState);
-  }
-  return "run";
-}
+export type WorkerTaskRunSpanByStateAttributes = {
+  /**
+   * Remote status.
+   */
+  readonly remoteStatus?: "ready" | "done" | undefined;
+  /**
+   * Task labels.
+   */
+  readonly tags?: attributes.WorkerTags | undefined;
+  /**
+   * Number of attempts.
+   */
+  readonly taskAttempt?: attributes.WorkerTaskAttempt | undefined;
+  /**
+   * Task identifier.
+   */
+  readonly taskId?: attributes.WorkerTaskId | undefined;
+  /**
+   * State of the task.
+   */
+  readonly taskState: attributes.WorkerTaskState;
+};
 
 /**
  * Run a queued task.
  */
-export function startWorkerTaskRunSpan(
+export function startWorkerTaskRunSpanByState(
   tracer: Tracer,
-  attributes: WorkerTaskRunSpanAttributes,
+  attributes: WorkerTaskRunSpanByStateAttributes,
   parent: api.Context = api.context.active(),
 ): WorkerTaskRunSpan {
   const values: api.Attributes = {};
@@ -208,7 +252,74 @@ export function startWorkerTaskRunSpan(
     values["worker.task.id"] = attributes.taskId;
   }
   values["worker.task.state"] = attributes.taskState;
-  const span = tracer.startSpan(nameWorkerTaskRunSpan(attributes), {
+  const span = tracer.startSpan("run " + String(attributes.taskState), {
+    kind: api.SpanKind.CLIENT,
+    attributes: values,
+  }, parent);
+  return {
+    ...spanHandle(span, parent),
+    setAttributes(attributes): void {
+      const values: api.Attributes = {};
+      if (attributes.remoteStatus !== undefined) {
+        values["remote.status"] = attributes.remoteStatus;
+      }
+      if (attributes.tags !== undefined) {
+        values["worker.tags"] = [...attributes.tags];
+      }
+      if (attributes.taskAttempt !== undefined) {
+        values["worker.task.attempt"] = attributes.taskAttempt;
+      }
+      span.setAttributes(values);
+    },
+  };
+}
+
+export type WorkerTaskRunSpanFallbackAttributes = {
+  /**
+   * Remote status.
+   */
+  readonly remoteStatus?: "ready" | "done" | undefined;
+  /**
+   * Task labels.
+   */
+  readonly tags?: attributes.WorkerTags | undefined;
+  /**
+   * Number of attempts.
+   */
+  readonly taskAttempt?: attributes.WorkerTaskAttempt | undefined;
+  /**
+   * Task identifier.
+   */
+  readonly taskId?: attributes.WorkerTaskId | undefined;
+  /**
+   * State of the task.
+   */
+  readonly taskState: attributes.WorkerTaskState;
+};
+
+/**
+ * Run a queued task.
+ */
+export function startWorkerTaskRunSpanFallback(
+  tracer: Tracer,
+  attributes: WorkerTaskRunSpanFallbackAttributes,
+  parent: api.Context = api.context.active(),
+): WorkerTaskRunSpan {
+  const values: api.Attributes = {};
+  if (attributes.remoteStatus !== undefined) {
+    values["remote.status"] = attributes.remoteStatus;
+  }
+  if (attributes.tags !== undefined) {
+    values["worker.tags"] = [...attributes.tags];
+  }
+  if (attributes.taskAttempt !== undefined) {
+    values["worker.task.attempt"] = attributes.taskAttempt;
+  }
+  if (attributes.taskId !== undefined) {
+    values["worker.task.id"] = attributes.taskId;
+  }
+  values["worker.task.state"] = attributes.taskState;
+  const span = tracer.startSpan("run", {
     kind: api.SpanKind.CLIENT,
     attributes: values,
   }, parent);

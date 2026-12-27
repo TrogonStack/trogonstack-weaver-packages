@@ -15,26 +15,29 @@ if (attributes.{{ attr.field }} !== undefined) {
 import * as Effect from "effect/Effect";
 {% for span in ctx.spans %}
 {% set type = span.type_name ~ "Span" %}
-{% if span.attributes %}
+{% for starter in span.starters %}
+{% set fn = type ~ starter.suffix %}
+{% if starter.attributes %}
 
-export type {{ type }}Attributes = {
-{% for attr in span.attributes %}
+export type {{ fn }}Attributes = {
+{% for attr in starter.attributes %}
   readonly {{ attr.field }}{{ "?" if not attr.required }}: {{ attr.ts_type }}{{ " | undefined" if not attr.required }};
 {% endfor %}
 };
 {% endif %}
-{{ names.declaration(span) }}
-export function with{{ type }}({% if span.attributes %}attributes: {{ type }}Attributes{{ " = {}" if not span.has_required }}{% endif %}) {
-{% if span.attributes %}
-  {{ values(span.attributes) | indent(2) }}
+
+export function with{{ fn }}({% if starter.attributes %}attributes: {{ fn }}Attributes{{ " = {}" if not starter.has_required }}{% endif %}) {
+{% if starter.attributes %}
+  {{ values(starter.attributes) | indent(2) }}
 {% endif %}
-  return Effect.withSpan<[]>({{ names.expression(span) }}, {
+  return Effect.withSpan<[]>({{ names.expression(starter) }}, {
     kind: {{ span.kind | tojson }},
-{% if span.attributes %}
+{% if starter.attributes %}
     attributes: values,
 {% endif %}
   });
 }
+{% endfor %}
 {% if span.late %}
 
 export type {{ type }}LateAttributes = {

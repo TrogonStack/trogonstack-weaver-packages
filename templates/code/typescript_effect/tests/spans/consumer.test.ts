@@ -37,7 +37,7 @@ test("spans preserve typed values, parentage, and the effect's result", async ()
     assert.equal(yield* Effect.currentSpan, current);
     return 42;
   }).pipe(
-    Spans.withWorkerTaskRunSpan({
+    Spans.withWorkerTaskRunSpanByState({
       taskState: "queued",
       taskId: "task-1",
       taskAttempt: 0,
@@ -75,7 +75,7 @@ test("a typed failure reaches both the caller and the finished span", async () =
   const failure = { _tag: "Busy" } as const;
   const exit = await Effect.runPromiseExit(
     Effect.fail(failure).pipe(
-      Spans.withWorkerTaskRunSpan({ taskState: "done" }),
+      Spans.withWorkerTaskRunSpanByState({ taskState: "done" }),
       Effect.withTracer(tracer),
     ),
   );
@@ -98,37 +98,41 @@ test("interruption ends a span", async () => {
   assert.ok(Cause.hasInterruptsOnly(span.status.exit.cause));
 });
 
-test("a refinement keeps the base name fallback and records its required field", async () => {
+test("the refinement uses the explicit fallback even when the state can name the span", async () => {
   const { spans, tracer } = recorder();
-  await Effect.runPromise(
-    Effect.void.pipe(
-      Spans.withWorkerTaskRetrySpan({ taskState: "_OTHER", taskAttempt: 2 }),
-      Effect.withTracer(tracer),
-    ),
-  );
-  assert.equal(spans[0].name, "run");
-  assert.equal(spans[0].attributes.get("worker.task.attempt"), 2);
-  assert.equal(spans[0].attributes.get("worker.task.state"), "_OTHER");
+  for (const taskState of ["_OTHER", "queued"] as const) {
+    await Effect.runPromise(
+      Effect.void.pipe(
+        Spans.withWorkerTaskRetrySpanFallback({ taskState, taskAttempt: 2 }),
+        Effect.withTracer(tracer),
+      ),
+    );
+  }
+  assert.deepEqual(spans.map((span) => span.name), ["run", "run"]);
+  assert.deepEqual(spans.map((span) => span.attributes.get("worker.task.state")), ["_OTHER", "queued"]);
+  for (const span of spans) assert.equal(span.attributes.get("worker.task.attempt"), 2);
 });
 
 function checkConsumers() {
   // @ts-expect-error The refinement requires the attempt at start.
-  Spans.withWorkerTaskRetrySpan({ taskState: "queued" });
+  Spans.withWorkerTaskRetrySpanByState({ taskState: "queued" });
+  // @ts-expect-error Choosing the fallback does not relax the refinement.
+  Spans.withWorkerTaskRetrySpanFallback({ taskState: "queued" });
   class Queue extends Context.Service<Queue, string>()("Queue") {}
   const fetch: Effect.Effect<number, "Busy", Queue> = Effect.gen(function* () {
     const value = yield* Queue;
     if (!value) return yield* Effect.fail("Busy" as const);
     return value.length;
   });
-  const wrapped = fetch.pipe(Spans.withWorkerTaskRunSpan({ taskState: "queued" }));
+  const wrapped = fetch.pipe(Spans.withWorkerTaskRunSpanByState({ taskState: "queued" }));
   const sameType: typeof fetch = wrapped;
   void sameType;
   // @ts-expect-error The span does not supply the queue service.
   Effect.runPromise(wrapped);
   // @ts-expect-error The task state is required.
-  Spans.withWorkerTaskRunSpan({});
+  Spans.withWorkerTaskRunSpanByState({});
   // @ts-expect-error Only the declared enum values are allowed.
-  Spans.withWorkerTaskRunSpan({ taskState: "pending" });
+  Spans.withWorkerTaskRunSpanByState({ taskState: "pending" });
   // @ts-expect-error Imported enum values remain constrained.
   Spans.annotateWorkerTaskRunSpan({ remoteStatus: "unknown" });
   const sampling = { taskAttempt: 1, taskId: "task-2" };

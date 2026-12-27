@@ -1,0 +1,1 @@
+failed: "span myapp.task.run requires lower snake case template IDs"

@@ -116,10 +116,10 @@ instrumentation scope. Start a span with the generated function and end it in
 ```ts
 import * as api from "@opentelemetry/api";
 import { WorkerTaskState } from "./semconv/attributes.ts";
-import { getTracer, startWorkerTaskRunSpan } from "./semconv/spans.ts";
+import { getTracer, startWorkerTaskRunSpanByState } from "./semconv/spans.ts";
 
 const tracer = getTracer(api.trace.getTracerProvider());
-const span = startWorkerTaskRunSpan(tracer, {
+const span = startWorkerTaskRunSpanByState(tracer, {
   taskState: WorkerTaskState.Queued,
   taskId: "task-1",
 });
@@ -146,10 +146,32 @@ fields exposes `setAttributes` for those fields. Imported enums accept
 matching literal values, including upstream constants. Each refinement has
 its own starter and enforces its additional requirements.
 
-The name comes from the first usable `name.templates` entry in registry
-order. Missing or empty values and the enum value `_OTHER` skip a template.
-The example records `run queued`. Without a matching template the name
-defaults to the base span type. The generator treats `name.note` as prose.
+Every entry in `name.templates` requires an explicit lower snake case ID in
+`annotations.code_generation.name_templates`, even for a single template.
+Map each ID to the exact pattern.
+
+```yaml
+name:
+  templates:
+    - "run {worker.task.state}"
+    - run
+annotations:
+  code_generation:
+    name_templates:
+      by_state: "run {worker.task.state}"
+      fallback: run
+```
+
+`startWorkerTaskRunSpanByState` records `run queued` in the example.
+`startWorkerTaskRunSpanFallback` always records `run`. Each function requires
+all placeholders in its pattern plus the span's required attributes.
+Callers choose the pattern explicitly. A span without templates uses its
+registry type as the name.
+
+Generation fails on missing, duplicate, unknown, or invalid mappings.
+Filtering can remove a template but cannot rename a surviving function.
+If filtering removes every template of a retained span, generation fails.
+
 Use the span context to correlate named log events.
 
 ### Metrics

@@ -17,13 +17,15 @@ called `worker.task.run` and a refinement called `worker.task.retry`.
 import * as Effect from "effect/Effect";
 import {
   annotateWorkerTaskRunSpan,
-  withWorkerTaskRunSpan,
+  withWorkerTaskRunSpanByState,
 } from "./semconv/spans.ts";
 
 const program = Effect.gen(function* () {
   yield* annotateWorkerTaskRunSpan({ taskAttempt: 1 });
   return yield* runTask;
-}).pipe(withWorkerTaskRunSpan({ taskState: "queued", taskId: "task-1" }));
+}).pipe(
+  withWorkerTaskRunSpanByState({ taskState: "queued", taskId: "task-1" }),
+);
 ```
 
 The wrapper starts a span when the Effect runs and sets it as the parent of
@@ -31,11 +33,31 @@ nested spans. Effect ends it on success, failure, or interruption. It preserves
 the result, typed failure, and service requirements other than the parent
 span it supplies. Configure tracing in your application's Effect runtime.
 
-The example records `run queued`. The name comes from the first usable
-`name.templates` entry in registry order. Missing or empty values and the
-enum value `_OTHER` skip a template. The fallback is the base span type.
-The generator treats `name.note` as prose. Refinements get separate wrappers
-that enforce their own requirements.
+Every entry in `name.templates` requires an explicit lower snake case ID in
+`annotations.code_generation.name_templates`, even for a single template.
+Map each ID to the exact pattern.
+
+```yaml
+name:
+  templates:
+    - "run {worker.task.state}"
+    - run
+annotations:
+  code_generation:
+    name_templates:
+      by_state: "run {worker.task.state}"
+      fallback: run
+```
+
+`withWorkerTaskRunSpanByState` records `run queued` in the example.
+`withWorkerTaskRunSpanFallback` always records `run`. Each function requires
+all placeholders in its pattern plus the span's required attributes.
+Callers choose the pattern explicitly. A span without templates uses its
+registry type as the name.
+
+Generation fails on missing, duplicate, unknown, or invalid mappings.
+Filtering can remove a template but cannot rename a surviving function.
+If filtering removes every template of a retained span, generation fails.
 
 The wrapper accepts required and optional fields. Only optional fields that
 are not sampling-relevant can be updated later. The annotation helper writes

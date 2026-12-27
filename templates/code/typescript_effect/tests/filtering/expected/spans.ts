@@ -1,25 +1,14 @@
 // Generated from a semantic convention registry. Do not edit.
 import * as Effect from "effect/Effect";
 
-export type SampleWorkSpanAttributes = {
-  readonly state?: "ready" | undefined;
+export type SampleWorkSpanByStateAttributes = {
+  readonly state: "ready";
 };
 
-function nameSampleWorkSpan(attributes: SampleWorkSpanAttributes): string {
-  if (
-    attributes.state !== undefined && String(attributes.state) !== "" && String(attributes.state) !== "_OTHER"
-  ) {
-    return "enqueue " + String(attributes.state);
-  }
-  return "sample.work";
-}
-
-export function withSampleWorkSpan(attributes: SampleWorkSpanAttributes = {}) {
+export function withSampleWorkSpanByState(attributes: SampleWorkSpanByStateAttributes) {
   const values: Record<string, unknown> = {};
-  if (attributes.state !== undefined) {
-    values["sample.state"] = attributes.state;
-  }
-  return Effect.withSpan<[]>(nameSampleWorkSpan(attributes), {
+  values["sample.state"] = attributes.state;
+  return Effect.withSpan<[]>("enqueue " + String(attributes.state), {
     kind: "producer",
     attributes: values,
   });

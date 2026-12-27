@@ -43,6 +43,11 @@ spans:
       templates:
         - "run {worker.task.state}"
         - run
+    annotations:
+      code_generation:
+        name_templates:
+          by_state: "run {worker.task.state}"
+          fallback: run
     attributes:
       - ref: worker.task.state
         requirement_level: required
