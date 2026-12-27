@@ -8,5 +8,6 @@ metrics:
   attributes:
   - ref: remote.status
     requirement_level: required
+  - ref: remote.priority
   - ref: remote.port
   requirement_level: recommended

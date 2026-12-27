@@ -15,8 +15,10 @@ to the instrument. This avoids assuming that every duration uses Effect timers'
 millisecond buckets.
 
 Each metric exposes a thin update function with friendly attribute fields.
-The function owns telemetry keys and conversion to Effect's string labels;
-generated enum constants own the registry's enum values. Private instruments
+The function owns telemetry keys and conversion to Effect's string labels.
+Only local enums generate constants. Dependency registries describe wire
+values without specifying a TypeScript package or export path, so applications
+choose where to import those constants. Private instruments
 keep the typed function as the module's recording boundary.
 Neither generation nor these types enforce label cardinality; the consuming
 registry and application must choose bounded dimensions.

@@ -7,12 +7,25 @@ attributes:
       value: ready
       stability: stable
       brief: Ready.
-    - id: done
+    - id: work-done
       value: done
       stability: stable
       brief: Done.
   stability: stable
   brief: Remote status.
+- key: remote.priority
+  type:
+    members:
+    - id: low
+      value: 0
+      stability: stable
+      brief: Low.
+    - id: high
+      value: 1
+      stability: stable
+      brief: High.
+  stability: stable
+  brief: Remote priority.
 - key: remote.port
   type: int
   stability: stable
