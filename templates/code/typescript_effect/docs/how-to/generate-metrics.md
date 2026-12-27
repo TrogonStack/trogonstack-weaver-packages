@@ -128,9 +128,7 @@ provider constant from its incubating entry point and the update helper from
 the generated module.
 
 ```ts
-import {
-  GEN_AI_PROVIDER_NAME_VALUE_OPENAI,
-} from "@opentelemetry/semantic-conventions/incubating";
+import { GEN_AI_PROVIDER_NAME_VALUE_OPENAI } from "@opentelemetry/semantic-conventions/incubating";
 import { updateWorkerRequests } from "./semconv/metrics.ts";
 
 const program = updateWorkerRequests(1, {
